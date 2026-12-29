@@ -40,41 +40,45 @@ class InteractableState:
         self.active_solid_rects = level.solid_rects
 
 
-def player_overlaps_rects(player, rects, wrap_x=True):
+def rect_overlaps_rects(ax, ay, aw, ah, rects, wrap_x=True):
     if not rects:
         return False
-    size = config.CUBE_SIZE
     offsets = _WRAP_OFFSETS if wrap_x else _NO_WRAP_OFFSETS
-    px = player.x
-    py = player.y
     for rx, ry, rw, rh in rects:
         for off in offsets:
-            if rects_overlap(px, py, size, size, rx + off, ry, rw, rh):
+            if rects_overlap(ax, ay, aw, ah, rx + off, ry, rw, rh):
                 return True
     return False
 
 
-def player_touches_rects(player, rects, wrap_x=True):
+def rect_touches_rects(ax, ay, aw, ah, rects, wrap_x=True):
     if not rects:
         return False
-    size = config.CUBE_SIZE
     eps = config.EPS
     offsets = _WRAP_OFFSETS if wrap_x else _NO_WRAP_OFFSETS
-    px = player.x
-    py = player.y
     for rx, ry, rw, rh in rects:
-        y_overlap = py < ry + rh - eps and py + size > ry + eps
-        y_touch = abs((py + size) - ry) <= eps or abs((ry + rh) - py) <= eps
+        y_overlap = ay < ry + rh - eps and ay + ah > ry + eps
+        y_touch = abs((ay + ah) - ry) <= eps or abs((ry + rh) - ay) <= eps
         for off in offsets:
             bx = rx + off
-            x_overlap = px < bx + rw - eps and px + size > bx + eps
-            x_touch = abs((px + size) - bx) <= eps or abs((bx + rw) - px) <= eps
+            x_overlap = ax < bx + rw - eps and ax + aw > bx + eps
+            x_touch = abs((ax + aw) - bx) <= eps or abs((bx + rw) - ax) <= eps
             if (x_overlap and (y_overlap or y_touch)) or (y_overlap and x_touch):
                 return True
     return False
 
 
-def update_interactables(state, players, dt, wrap_x=True):
+def player_overlaps_rects(player, rects, wrap_x=True):
+    size = config.CUBE_SIZE
+    return rect_overlaps_rects(player.x, player.y, size, size, rects, wrap_x=wrap_x)
+
+
+def player_touches_rects(player, rects, wrap_x=True):
+    size = config.CUBE_SIZE
+    return rect_touches_rects(player.x, player.y, size, size, rects, wrap_x=wrap_x)
+
+
+def update_interactables(state, players, dt, wrap_x=True, items=()):
     p0, p1 = players[0], players[1]
     for sw in state.switches:
         prev_active = sw.active
@@ -82,6 +86,14 @@ def update_interactables(state, players, dt, wrap_x=True):
         touching = check(p0, sw.rects, wrap_x=wrap_x) or check(
             p1, sw.rects, wrap_x=wrap_x
         )
+        if not touching and items:
+            r_check = rect_touches_rects if sw.solid else rect_overlaps_rects
+            for item in items:
+                if r_check(
+                    item.x, item.y, item.width, item.height, sw.rects, wrap_x=wrap_x
+                ):
+                    touching = True
+                    break
         entered = touching and not sw.was_touching
         sw.was_touching = touching
 

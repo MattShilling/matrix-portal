@@ -2,19 +2,20 @@
   "name": "forest",
   "sky": "sky_forest.bmp",
   "background": [
-    { "sprite": "tall_tree.bmp", "x": 2, "y": 13 },
+    { "sprite": "tall_tree.bmp", "x": -2, "y": 12 },
     { "sprite": "small_pine.bmp", "x": 15, "y": 19 },
-    { "sprite": "pine_tree.bmp", "x": 24, "y": 16 },
+    { "sprite": "pine_tree.bmp", "x": 26, "y": 16 },
     { "sprite": "tall_tree.bmp", "x": 55, "y": 14 },
     { "sprite": "grass_tuft_wide.bmp", "x": 0, "y": 28 },
-    { "sprite": "grass_tuft_wide.bmp", "x": 12, "y": 28 },
-    { "sprite": "grass_tuft_wide.bmp", "x": 22, "y": 28 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 12, "y": 29 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 2, "y": 28 },
     { "sprite": "grass_tuft_wide.bmp", "x": 32, "y": 28 },
     { "sprite": "grass_tuft_small.bmp", "x": 6, "y": 29 },
-    { "sprite": "grass_tuft_small.bmp", "x": 18, "y": 29 },
+    { "sprite": "grass_tuft_small.bmp", "x": 18, "y": 30 },
     { "sprite": "grass_tuft_small.bmp", "x": 29, "y": 29 },
     { "sprite": "grass_tuft_small.bmp", "x": 61, "y": 29 },
-    { "sprite": "grass_tuft_small.bmp", "x": 48, "y": 21 }
+    { "sprite": "grass_tuft_small.bmp", "x": 54, "y": 24 },
+    { "sprite": "baguette.bmp", "x": 46, "y": 9, "role": "item" }
   ],
   "foreground": [
     { "sprite": "hill_right.bmp", "x": 37, "y": 23 },

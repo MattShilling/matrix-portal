@@ -1,5 +1,12 @@
 from . import config
-from .physics import has_solid_overlap, is_grounded_at, rects_overlap, resolve_safe_y
+from .physics import (
+    compute_throw_velocity,
+    has_solid_overlap,
+    is_grounded_at,
+    rects_overlap,
+    resolve_facing_dir,
+    resolve_safe_y,
+)
 
 
 class Player:
@@ -20,6 +27,9 @@ class Player:
         self.prev_jump_held = False
         self.prev_b_held = False
         self.prev_x_held = False
+        self.prev_y_held = False
+        self.is_item = False
+        self.facing = 1
         self.carrying = None
         self.carried_by = None
 
@@ -50,11 +60,19 @@ def release_slot(players, gp):
             player.prev_jump_held = False
             player.prev_b_held = False
             player.prev_x_held = False
+            player.prev_y_held = False
             return player
     return None
 
 
 def attach_carry(carrier, carried, solid_rects=(), wrap_x=True):
+    if (
+        carrier.carrying is not None
+        or carrier.carried_by is not None
+        or carried.carrying is not None
+        or carried.carried_by is not None
+    ):
+        return False
     top_y = carrier.y - config.CUBE_SIZE
     if top_y < float(config.MIN_Y) or has_solid_overlap(
         carrier.x, top_y, solid_rects, wrap_x=wrap_x
@@ -71,16 +89,7 @@ def attach_carry(carrier, carried, solid_rects=(), wrap_x=True):
 
 
 def detach_carry(carrier, carried, solid_rects=(), wrap_x=True, prefer_dir=0):
-    if prefer_dir > 0:
-        first_dir = 1
-    elif prefer_dir < 0:
-        first_dir = -1
-    elif carrier.vx > config.EPS:
-        first_dir = 1
-    elif carrier.vx < -config.EPS:
-        first_dir = -1
-    else:
-        first_dir = 1
+    first_dir = resolve_facing_dir(prefer_dir, carrier.facing)
 
     carrier.carrying = None
     carried.carried_by = None
@@ -121,6 +130,15 @@ def detach_carry(carrier, carried, solid_rects=(), wrap_x=True, prefer_dir=0):
     return False
 
 
+def throw_player(carrier, carried, dir_x=0):
+    carrier.carrying = None
+    carried.carried_by = None
+    carried.x = carrier.x
+    carried.y = max(float(config.MIN_Y), carrier.y - config.CUBE_SIZE)
+    carried.vx, carried.vy = compute_throw_velocity(carrier, dir_x)
+    carried.grounded = False
+
+
 def place_players_on_transition(initiator, other, direction, solid_rects=()):
     size = config.CUBE_SIZE
     eps = config.EPS
@@ -155,10 +173,12 @@ def place_players_on_transition(initiator, other, direction, solid_rects=()):
         initiator.jumps_left = config.MAX_JUMPS
 
     if other_x != entry_x or other_y != init_y - size:
-        initiator.carrying = None
-        initiator.carried_by = None
-        other.carrying = None
-        other.carried_by = None
+        if initiator.carrying is other:
+            initiator.carrying = None
+            other.carried_by = None
+        if other.carrying is initiator:
+            other.carrying = None
+            initiator.carried_by = None
         other.vx = 0.0
     else:
         other.vx = initiator.vx if other.carried_by is initiator else 0.0

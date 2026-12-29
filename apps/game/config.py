@@ -41,6 +41,15 @@ MAX_HEARTS = 4
 SWITCH_FLASH_COLOR = 0xFFFFFF
 SWITCH_FLASH_DURATION = 0.16  # seconds
 
+# Carriable items (throw arc + gentle bounce + ground friction)
+THROW_BOOST_VX = 22.0             # px/s horizontal boost added to carrier vx
+THROW_BOOST_VY = 22.0             # px/s upward boost added to carrier vy
+ITEM_BOUNCE_Y = 0.42              # vertical restitution on floor bounce
+ITEM_BOUNCE_X = 0.45              # horizontal restitution on wall/edge bounce
+ITEM_BOUNCE_MIN_VY = 10.0         # below this rebound speed, stop bouncing and ground
+ITEM_BOUNCE_VX_DAMP = 0.72        # horizontal damping on each floor bounce
+ITEM_GROUND_FRICTION = 70.0       # px/s^2 slide friction while grounded
+
 PLAYER_CONFIGS = (
     ("P1 (Blue)", BLUE_DOT_COLOR),
     ("P2 (Pink)", PINK_DOT_COLOR),

@@ -7,7 +7,8 @@ _LAYER_SKY = 0
 _LAYER_BG = 1
 _LAYER_PLAYERS = 2
 _LAYER_FG = 3
-_LAYER_FX = 4
+_LAYER_ITEMS = 4
+_LAYER_FX = 5
 
 _HEART_PIXELS = ((0, 0), (2, 0), (0, 1), (1, 1), (2, 1), (1, 2))
 
@@ -68,6 +69,8 @@ def _build_flash_palette(sprite_def, resource_cache):
 def _build_layer_group(placements, resource_cache, placement_map):
     group = displayio.Group()
     for placement in placements:
+        if placement.role == "item":
+            continue
         bitmap, palette = _build_sprite_resources(
             placement.sprite, resource_cache, transparent_zero=True
         )
@@ -126,15 +129,81 @@ def _sync_sprite_positions(player, px, py, wrap_x=True):
         player.wrap_sprite.hidden = True
 
 
-def load_level_display(graphics, level, interactables=None):
+def _sync_item_sprite(item, wrap_x=True):
+    tg = item.tile_grid
+    if tg is None:
+        return
+    px = pixel_coord(item.x)
+    if wrap_x:
+        px %= config.WIDTH
+    py = pixel_coord(item.y)
+    if px != tg.x:
+        tg.x = px
+    if py != tg.y:
+        tg.y = py
+    wrap_tg = item.wrap_sprite
+    if wrap_tg is None:
+        return
+    if wrap_x and px > config.WIDTH - item.width:
+        wx = px - config.WIDTH
+        if wx != wrap_tg.x:
+            wrap_tg.x = wx
+        if py != wrap_tg.y:
+            wrap_tg.y = py
+        if wrap_tg.hidden:
+            wrap_tg.hidden = False
+    elif not wrap_tg.hidden:
+        wrap_tg.hidden = True
+
+
+def _build_item_group(items, resource_cache, wrap_x=True):
+    item_group = displayio.Group()
+    for item in items:
+        bitmap, palette = _build_sprite_resources(
+            item.sprite, resource_cache, transparent_zero=True
+        )
+        px = pixel_coord(item.x)
+        if wrap_x:
+            px %= config.WIDTH
+        py = pixel_coord(item.y)
+        tg = displayio.TileGrid(bitmap, pixel_shader=palette, x=px, y=py)
+        item.tile_grid = tg
+        item_group.append(tg)
+        if wrap_x:
+            wrap_tg = displayio.TileGrid(
+                bitmap, pixel_shader=palette, x=px - config.WIDTH, y=py
+            )
+            wrap_tg.hidden = True
+            item.wrap_sprite = wrap_tg
+            item_group.append(wrap_tg)
+        else:
+            item.wrap_sprite = None
+        _sync_item_sprite(item, wrap_x=wrap_x)
+    return item_group
+
+
+def load_level_items(graphics, items, wrap_x=True):
+    graphics.display.root_group[_LAYER_ITEMS] = _build_item_group(
+        items, {}, wrap_x=wrap_x
+    )
+
+
+def sync_items(items, wrap_x=True):
+    for item in items:
+        _sync_item_sprite(item, wrap_x=wrap_x)
+
+
+def load_level_display(graphics, level, interactables=None, items=None, wrap_x=True):
     sky, bg_group, fg_group = _build_level_layers(level, interactables=interactables)
     root = graphics.display.root_group
     root[_LAYER_SKY] = sky
     root[_LAYER_BG] = bg_group
     root[_LAYER_FG] = fg_group
+    if items is not None:
+        root[_LAYER_ITEMS] = _build_item_group(items, {}, wrap_x=wrap_x)
 
 
-def setup_display(players, level, wrap_x=True, interactables=None):
+def setup_display(players, level, wrap_x=True, interactables=None, items=()):
     graphics = Graphics(
         default_bg=None,
         bit_depth=config.BIT_DEPTH,
@@ -204,6 +273,8 @@ def setup_display(players, level, wrap_x=True, interactables=None):
     root.append(bg_group)
     root.append(player_group)
     root.append(fg_group)
+    item_group = _build_item_group(items, {}, wrap_x=wrap_x)
+    root.append(item_group)
     root.append(fx_group)
     graphics.display.root_group = root
 

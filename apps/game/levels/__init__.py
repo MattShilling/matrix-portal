@@ -31,15 +31,19 @@ class SpritePlacement:
         self.timer = timer
         self.switch_id = switch_id
         self.layer = layer
-        if role is not None or layer == "foreground":
-            self.hit_rects = tuple(
-                solid_rects_from_pixels(
-                    sprite.pixels, sprite.width, sprite.height, x, y
-                )
-            )
+        if role == "item":
+            self.hit_rects = ((x, y, sprite.width, sprite.height),)
+            self.solid_rects = ()
         else:
-            self.hit_rects = ()
-        self.solid_rects = self.hit_rects if layer == "foreground" else ()
+            if role is not None or layer == "foreground":
+                self.hit_rects = tuple(
+                    solid_rects_from_pixels(
+                        sprite.pixels, sprite.width, sprite.height, x, y
+                    )
+                )
+            else:
+                self.hit_rects = ()
+            self.solid_rects = self.hit_rects if layer == "foreground" else ()
 
 
 class Level:
@@ -61,6 +65,8 @@ class Level:
         all_rects = []
         static_rects = []
         for placement in self.foreground:
+            if placement.role == "item":
+                continue
             all_rects.extend(placement.solid_rects)
             if placement.role != "door":
                 static_rects.extend(placement.solid_rects)
@@ -69,6 +75,7 @@ class Level:
         combined = self.background + self.foreground
         self.switches = tuple(p for p in combined if p.role == "switch")
         self.doors = tuple(p for p in combined if p.role == "door")
+        self.items = tuple(p for p in combined if p.role == "item")
 
 
 def _is_int(value):
@@ -130,7 +137,7 @@ def _parse_placements(raw_list, field_name, sprite_cache, path, seen_switch_ids)
         timer = None
         switch_id = None
         if role is not None:
-            if role not in ("switch", "door"):
+            if role not in ("switch", "door", "item"):
                 raise ValueError(
                     "Invalid role %r in %s[%d] of %s" % (role, field_name, idx, path)
                 )
@@ -167,7 +174,7 @@ def _parse_placements(raw_list, field_name, sprite_cache, path, seen_switch_ids)
                             % (obj_id, path)
                         )
                     timer = float(raw_timer)
-            else:
+            elif role == "door":
                 raw_switch_id = entry.get("switch_id")
                 if raw_switch_id is None:
                     switch_id = ""

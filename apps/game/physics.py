@@ -16,6 +16,22 @@ def approach(value, target, max_delta):
     return target
 
 
+def resolve_facing_dir(dir_x, facing):
+    if dir_x > 0:
+        return 1
+    if dir_x < 0:
+        return -1
+    return 1 if facing >= 0 else -1
+
+
+def compute_throw_velocity(carrier, dir_x=0):
+    throw_dir = resolve_facing_dir(dir_x, carrier.facing)
+    return (
+        carrier.vx + throw_dir * config.THROW_BOOST_VX,
+        carrier.vy - config.THROW_BOOST_VY,
+    )
+
+
 def rects_overlap(ax, ay, aw, ah, bx, by, bw, bh, eps=config.EPS):
     return (
         ax < bx + bw - eps
@@ -299,12 +315,12 @@ def step_players(players, inputs, dt, solid_rects=(), wrap_x=True):
         jump_pressed[i] = jump_held and not players[i].prev_jump_held
         players[i].prev_jump_held = jump_held
 
-    if p0.carrying is not None:
+    if p0.carrying is not None and not getattr(p0.carrying, "is_item", False):
         transition = _step_carry_pair(
             p0, p0.carrying, inputs[0][0], jump_pressed[0], dt, solid_rects, wrap_x
         )
         return (transition, p0) if transition != 0 else (0, None)
-    if p1.carrying is not None:
+    if p1.carrying is not None and not getattr(p1.carrying, "is_item", False):
         transition = _step_carry_pair(
             p1, p1.carrying, inputs[1][0], jump_pressed[1], dt, solid_rects, wrap_x
         )

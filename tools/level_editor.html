@@ -569,6 +569,12 @@
     background: rgba(199, 146, 234, 0.12);
   }
 
+  .badge.item {
+    color: #F2C97D;
+    border-color: rgba(242, 201, 125, 0.55);
+    background: rgba(242, 201, 125, 0.12);
+  }
+
   /* Layer lists */
   .layer-list {
     display: flex;
@@ -1127,7 +1133,7 @@ function parseLevelJson(text) {
       }
       const placement = { sprite: entry.sprite, x: entry.x, y: entry.y };
       if (entry.role !== undefined && entry.role !== null) {
-        if (entry.role !== "switch" && entry.role !== "door") {
+        if (entry.role !== "switch" && entry.role !== "door" && entry.role !== "item") {
           throw new Error("Invalid role in " + fieldName + "[" + idx + "]: " + JSON.stringify(entry.role));
         }
         if (entry.role === "switch") {
@@ -1150,7 +1156,7 @@ function parseLevelJson(text) {
             }
             placement.timer = entry.timer;
           }
-        } else {
+        } else if (entry.role === "door") {
           let switchId = "";
           if (entry.switch_id !== undefined && entry.switch_id !== null) {
             if (typeof entry.switch_id !== "string") {
@@ -1160,6 +1166,8 @@ function parseLevelJson(text) {
           }
           placement.role = "door";
           placement.switch_id = switchId;
+        } else {
+          placement.role = "item";
         }
       }
       return placement;
@@ -1198,6 +1206,9 @@ function formatPlacementArray(arr) {
     if (p.role === "door") {
       return `    { ${base}, "role": "door", "switch_id": ${JSON.stringify(p.switch_id || "")} }`;
     }
+    if (p.role === "item") {
+      return `    { ${base}, "role": "item" }`;
+    }
     return `    { ${base} }`;
   });
   return "[\n" + lines.join(",\n") + "\n  ]";
@@ -1233,6 +1244,8 @@ function clonePlacement(p) {
   } else if (p.role === "door") {
     copy.role = "door";
     copy.switch_id = p.switch_id || "";
+  } else if (p.role === "item") {
+    copy.role = "item";
   }
   return copy;
 }
@@ -1577,6 +1590,7 @@ function getPlacementSize(spriteName) {
 function computeAllSolidRects() {
   const rects = [];
   for (const p of state.level.foreground) {
+    if (p.role === "item") continue;
     const rec = state.sprites.get(p.sprite);
     if (!rec) continue;
     const spriteRects = solidRectsFromPixels(rec.pixels, rec.width, rec.height, p.x, p.y);
@@ -1811,7 +1825,7 @@ function drawComposedScene(ctx, scale, options) {
       const arr = state.level[layer];
       for (let i = 0; i < arr.length; i++) {
         const p = arr[i];
-        if (p.role !== "switch" && p.role !== "door") continue;
+        if (p.role !== "switch" && p.role !== "door" && p.role !== "item") continue;
         const sz = getPlacementSize(p.sprite);
         const rx = p.x * scale;
         const ry = p.y * scale;
@@ -1819,9 +1833,11 @@ function drawComposedScene(ctx, scale, options) {
         const rh = sz.height * scale;
         if (p.role === "switch") {
           ctx.strokeStyle = "#5CCFE6";
-        } else {
+        } else if (p.role === "door") {
           const linked = Boolean(p.switch_id && switchesById.has(p.switch_id));
           ctx.strokeStyle = linked ? "#C792EA" : "#E5B567";
+        } else {
+          ctx.strokeStyle = "#F2C97D";
         }
         ctx.lineWidth = 1;
         ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
@@ -2012,6 +2028,12 @@ function renderLayerList(layerName, containerEl, badgeEl) {
       rb.style.marginLeft = "4px";
       rb.textContent = !p.switch_id ? "DR:none" : hasTarget ? `DR→${p.switch_id}` : `DR→${p.switch_id}?`;
       title.appendChild(rb);
+    } else if (p.role === "item") {
+      const rb = document.createElement("span");
+      rb.className = "badge item";
+      rb.style.marginLeft = "4px";
+      rb.textContent = "ITEM";
+      title.appendChild(rb);
     }
     const coords = document.createElement("div");
     coords.className = "layer-coords";
@@ -2123,6 +2145,7 @@ function renderInspector() {
         <option value="">None</option>
         <option value="switch">Switch</option>
         <option value="door">Door</option>
+        <option value="item">Item (carriable)</option>
       </select>
     </div>
     <div id="inspRoleFields"></div>
@@ -2333,6 +2356,12 @@ function renderInspector() {
         delete target.id;
         delete target.mode;
         delete target.timer;
+      } else if (nextRole === "item") {
+        target.role = "item";
+        delete target.id;
+        delete target.mode;
+        delete target.timer;
+        delete target.switch_id;
       }
     });
   });
