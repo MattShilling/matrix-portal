@@ -70,9 +70,46 @@ def attach_carry(carrier, carried, solid_rects=(), wrap_x=True):
     return True
 
 
-def detach_carry(carrier, carried, solid_rects=(), wrap_x=True):
+def detach_carry(carrier, carried, solid_rects=(), wrap_x=True, prefer_dir=0):
+    if prefer_dir > 0:
+        first_dir = 1
+    elif prefer_dir < 0:
+        first_dir = -1
+    elif carrier.vx > config.EPS:
+        first_dir = 1
+    elif carrier.vx < -config.EPS:
+        first_dir = -1
+    else:
+        first_dir = 1
+
     carrier.carrying = None
     carried.carried_by = None
+
+    size = config.CUBE_SIZE
+    max_x = float(config.WIDTH - size)
+    for side in (first_dir, -first_dir):
+        cand_x = carrier.x + side * size
+        if wrap_x:
+            cand_x %= config.WIDTH
+        elif cand_x < 0.0 or cand_x > max_x:
+            continue
+        if not has_solid_overlap(cand_x, carrier.y, solid_rects, wrap_x=wrap_x):
+            carried.x = cand_x
+            carried.y = carrier.y
+            carried.vx = 0.0
+            carried.vy = 0.0
+            carried.grounded = is_grounded_at(
+                carried.x,
+                carried.y,
+                solid_rects,
+                other_x=carrier.x,
+                other_y=carrier.y,
+                wrap_x=wrap_x,
+            )
+            if carried.grounded:
+                carried.jumps_left = config.MAX_JUMPS
+            return True
+
     carried.grounded = is_grounded_at(
         carried.x,
         carried.y,
@@ -81,6 +118,7 @@ def detach_carry(carrier, carried, solid_rects=(), wrap_x=True):
         other_y=carrier.y,
         wrap_x=wrap_x,
     )
+    return False
 
 
 def place_players_on_transition(initiator, other, direction, solid_rects=()):

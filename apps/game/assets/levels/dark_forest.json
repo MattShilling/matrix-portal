@@ -1,0 +1,28 @@
+{
+  "name": "dark_forest",
+  "sky": "dark_mountain.bmp",
+  "background": [
+    { "sprite": "tall_tree.bmp", "x": 3, "y": 13 },
+    { "sprite": "small_pine.bmp", "x": 15, "y": 19 },
+    { "sprite": "pine_tree.bmp", "x": 30, "y": 16 },
+    { "sprite": "tall_tree.bmp", "x": 39, "y": 13 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 0, "y": 28 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 11, "y": 28 },
+    { "sprite": "grass_tuft_small.bmp", "x": 33, "y": 29 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 43, "y": 28 },
+    { "sprite": "grass_tuft_small.bmp", "x": 59, "y": 29 },
+    { "sprite": "switch.bmp", "x": 22, "y": 20, "role": "switch", "id": "gate_sw", "mode": "timer", "timer": 6 }
+  ],
+  "foreground": [
+    { "sprite": "forest_floor.bmp", "x": 0, "y": 31 },
+    { "sprite": "dirt_block.bmp", "x": 20, "y": 23 },
+    { "sprite": "dirt_block.bmp", "x": 50, "y": -1 },
+    { "sprite": "dirt_block.bmp", "x": 50, "y": 7 },
+    { "sprite": "dirt_block.bmp", "x": 50, "y": 15 },
+    { "sprite": "door.bmp", "x": 50, "y": 23, "role": "door", "switch_id": "gate_sw" }
+  ],
+  "spawn_points": [
+    [5, 28],
+    [10, 28]
+  ]
+}

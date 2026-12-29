@@ -2,6 +2,7 @@
   "name": "default",
   "levels": [
     "forest",
+    "dark_forest",
     "dark_mountain"
   ]
 }

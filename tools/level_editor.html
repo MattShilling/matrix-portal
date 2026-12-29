@@ -557,6 +557,18 @@
     background: rgba(229, 181, 103, 0.12);
   }
 
+  .badge.switch {
+    color: #5CCFE6;
+    border-color: rgba(92, 207, 230, 0.55);
+    background: rgba(92, 207, 230, 0.12);
+  }
+
+  .badge.door {
+    color: #C792EA;
+    border-color: rgba(199, 146, 234, 0.55);
+    background: rgba(199, 146, 234, 0.12);
+  }
+
   /* Layer lists */
   .layer-list {
     display: flex;
@@ -1095,6 +1107,7 @@ function parseLevelJson(text) {
     throw new Error("Invalid sky sprite name: " + JSON.stringify(data.sky));
   }
 
+  const seenSwitchIds = new Set();
   const parseLayer = (raw, fieldName) => {
     if (!Array.isArray(raw)) {
       throw new Error("Level field '" + fieldName + "' must be an array.");
@@ -1112,7 +1125,44 @@ function parseLevelJson(text) {
       if (!isStrictInt(entry.x) || !isStrictInt(entry.y)) {
         throw new Error("Coordinates in " + fieldName + "[" + idx + "] must be integers.");
       }
-      return { sprite: entry.sprite, x: entry.x, y: entry.y };
+      const placement = { sprite: entry.sprite, x: entry.x, y: entry.y };
+      if (entry.role !== undefined && entry.role !== null) {
+        if (entry.role !== "switch" && entry.role !== "door") {
+          throw new Error("Invalid role in " + fieldName + "[" + idx + "]: " + JSON.stringify(entry.role));
+        }
+        if (entry.role === "switch") {
+          if (typeof entry.id !== "string" || !entry.id) {
+            throw new Error("Switch " + fieldName + "[" + idx + "] requires a non-empty string 'id'.");
+          }
+          if (seenSwitchIds.has(entry.id)) {
+            throw new Error("Duplicate switch id: " + JSON.stringify(entry.id));
+          }
+          seenSwitchIds.add(entry.id);
+          if (entry.mode !== "timer" && entry.mode !== "toggle") {
+            throw new Error("Switch " + JSON.stringify(entry.id) + " mode must be 'timer' or 'toggle'.");
+          }
+          placement.role = "switch";
+          placement.id = entry.id;
+          placement.mode = entry.mode;
+          if (entry.mode === "timer") {
+            if (typeof entry.timer !== "number" || !Number.isFinite(entry.timer) || entry.timer <= 0) {
+              throw new Error("Timer switch " + JSON.stringify(entry.id) + " requires a positive finite 'timer'.");
+            }
+            placement.timer = entry.timer;
+          }
+        } else {
+          let switchId = "";
+          if (entry.switch_id !== undefined && entry.switch_id !== null) {
+            if (typeof entry.switch_id !== "string") {
+              throw new Error("Door " + fieldName + "[" + idx + "] 'switch_id' must be a string.");
+            }
+            switchId = entry.switch_id;
+          }
+          placement.role = "door";
+          placement.switch_id = switchId;
+        }
+      }
+      return placement;
     });
   };
 
@@ -1137,9 +1187,19 @@ function parseLevelJson(text) {
 
 function formatPlacementArray(arr) {
   if (arr.length === 0) return "[]";
-  const lines = arr.map(
-    (p) => `    { "sprite": ${JSON.stringify(p.sprite)}, "x": ${p.x}, "y": ${p.y} }`
-  );
+  const lines = arr.map((p) => {
+    const base = `"sprite": ${JSON.stringify(p.sprite)}, "x": ${p.x}, "y": ${p.y}`;
+    if (p.role === "switch") {
+      if (p.mode === "timer") {
+        return `    { ${base}, "role": "switch", "id": ${JSON.stringify(p.id)}, "mode": "timer", "timer": ${p.timer} }`;
+      }
+      return `    { ${base}, "role": "switch", "id": ${JSON.stringify(p.id)}, "mode": "toggle" }`;
+    }
+    if (p.role === "door") {
+      return `    { ${base}, "role": "door", "switch_id": ${JSON.stringify(p.switch_id || "")} }`;
+    }
+    return `    { ${base} }`;
+  });
   return "[\n" + lines.join(",\n") + "\n  ]";
 }
 
@@ -1163,12 +1223,54 @@ function serializeLevelJson(level) {
 
 /* ---------- Helper utilities ---------- */
 
+function clonePlacement(p) {
+  const copy = { sprite: p.sprite, x: p.x, y: p.y };
+  if (p.role === "switch") {
+    copy.role = "switch";
+    copy.id = p.id;
+    copy.mode = p.mode;
+    if (p.mode === "timer") copy.timer = p.timer;
+  } else if (p.role === "door") {
+    copy.role = "door";
+    copy.switch_id = p.switch_id || "";
+  }
+  return copy;
+}
+
+function getAllSwitches() {
+  const result = [];
+  for (const layer of ["background", "foreground"]) {
+    const arr = state.level[layer];
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i].role === "switch") {
+        result.push({ layer, index: i, placement: arr[i] });
+      }
+    }
+  }
+  return result;
+}
+
+function generateSwitchId() {
+  const used = new Set(getAllSwitches().map((sw) => sw.placement.id));
+  let n = 1;
+  while (used.has("sw" + n)) n++;
+  return "sw" + n;
+}
+
+function isSwitchIdUsed(id, excludeLayer, excludeIndex) {
+  for (const sw of getAllSwitches()) {
+    if (sw.layer === excludeLayer && sw.index === excludeIndex) continue;
+    if (sw.placement.id === id) return true;
+  }
+  return false;
+}
+
 function cloneLevel(level) {
   return {
     name: level.name,
     sky: level.sky,
-    background: level.background.map((p) => ({ sprite: p.sprite, x: p.x, y: p.y })),
-    foreground: level.foreground.map((p) => ({ sprite: p.sprite, x: p.x, y: p.y })),
+    background: level.background.map(clonePlacement),
+    foreground: level.foreground.map(clonePlacement),
     spawn_points: level.spawn_points.map((pt) => [pt[0], pt[1]]),
   };
 }
@@ -1370,6 +1472,33 @@ function getWarningMessage() {
     if (sky.width !== MATRIX_WIDTH || sky.height !== MATRIX_HEIGHT) {
       parts.push(`Sky sprite '${sky.name}' is ${sky.width}×${sky.height}; expected ${MATRIX_WIDTH}×${MATRIX_HEIGHT}.`);
     }
+  }
+  const seenIds = new Set();
+  const dupIds = new Set();
+  for (const sw of getAllSwitches()) {
+    if (seenIds.has(sw.placement.id)) dupIds.add(sw.placement.id);
+    seenIds.add(sw.placement.id);
+  }
+  if (dupIds.size > 0) {
+    parts.push("Duplicate switch IDs: " + Array.from(dupIds).sort().join(", "));
+  }
+  let unlinkedDoors = 0;
+  const missingLinks = new Set();
+  for (const layer of ["background", "foreground"]) {
+    for (const p of state.level[layer]) {
+      if (p.role !== "door") continue;
+      if (!p.switch_id) {
+        unlinkedDoors++;
+      } else if (!seenIds.has(p.switch_id)) {
+        missingLinks.add(p.switch_id);
+      }
+    }
+  }
+  if (unlinkedDoors > 0) {
+    parts.push(`${unlinkedDoors} unlinked door${unlinkedDoors === 1 ? "" : "s"} (will stay closed).`);
+  }
+  if (missingLinks.size > 0) {
+    parts.push("Door references unknown switch ID: " + Array.from(missingLinks).sort().join(", "));
   }
   return parts.join(" | ");
 }
@@ -1643,6 +1772,64 @@ function drawComposedScene(ctx, scale, options) {
     }
   }
 
+  // 6b. Interactive object outlines & switch→door connectors
+  {
+    const switchesById = new Map();
+    for (const sw of getAllSwitches()) {
+      if (!switchesById.has(sw.placement.id)) switchesById.set(sw.placement.id, sw);
+    }
+    const sel = state.selection && state.selection.kind === "placement" ? state.selection : null;
+    ctx.save();
+    for (const layer of ["background", "foreground"]) {
+      const arr = state.level[layer];
+      for (let i = 0; i < arr.length; i++) {
+        const p = arr[i];
+        if (p.role !== "door") continue;
+        const swEntry = p.switch_id ? switchesById.get(p.switch_id) : null;
+        if (!swEntry) continue;
+        const dSize = getPlacementSize(p.sprite);
+        const sSize = getPlacementSize(swEntry.placement.sprite);
+        const dx = (p.x + dSize.width / 2) * scale;
+        const dy = (p.y + dSize.height / 2) * scale;
+        const sx = (swEntry.placement.x + sSize.width / 2) * scale;
+        const sy = (swEntry.placement.y + sSize.height / 2) * scale;
+        const highlighted = sel && (
+          (sel.layer === layer && sel.index === i) ||
+          (sel.layer === swEntry.layer && sel.index === swEntry.index)
+        );
+        ctx.strokeStyle = highlighted ? "#7BE3F6" : "rgba(92, 207, 230, 0.72)";
+        ctx.lineWidth = highlighted ? 2 : 1;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(dx, dy);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+    for (const layer of ["background", "foreground"]) {
+      const arr = state.level[layer];
+      for (let i = 0; i < arr.length; i++) {
+        const p = arr[i];
+        if (p.role !== "switch" && p.role !== "door") continue;
+        const sz = getPlacementSize(p.sprite);
+        const rx = p.x * scale;
+        const ry = p.y * scale;
+        const rw = sz.width * scale;
+        const rh = sz.height * scale;
+        if (p.role === "switch") {
+          ctx.strokeStyle = "#5CCFE6";
+        } else {
+          const linked = Boolean(p.switch_id && switchesById.has(p.switch_id));
+          ctx.strokeStyle = linked ? "#C792EA" : "#E5B567";
+        }
+        ctx.lineWidth = 1;
+        ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+      }
+    }
+    ctx.restore();
+  }
+
   // 7. Selection outline
   if (state.selection) {
     ctx.save();
@@ -1812,6 +1999,20 @@ function renderLayerList(layerName, containerEl, badgeEl) {
     const title = document.createElement("div");
     title.className = "layer-title";
     title.textContent = p.sprite;
+    if (p.role === "switch") {
+      const rb = document.createElement("span");
+      rb.className = "badge switch";
+      rb.style.marginLeft = "4px";
+      rb.textContent = `SW:${p.id}`;
+      title.appendChild(rb);
+    } else if (p.role === "door") {
+      const rb = document.createElement("span");
+      const hasTarget = Boolean(p.switch_id && getAllSwitches().some((sw) => sw.placement.id === p.switch_id));
+      rb.className = hasTarget ? "badge door" : "badge warn";
+      rb.style.marginLeft = "4px";
+      rb.textContent = !p.switch_id ? "DR:none" : hasTarget ? `DR→${p.switch_id}` : `DR→${p.switch_id}?`;
+      title.appendChild(rb);
+    }
     const coords = document.createElement("div");
     coords.className = "layer-coords";
     coords.textContent = rec ? `(${p.x}, ${p.y}) · ${rec.width}×${rec.height}` : `(${p.x}, ${p.y}) · missing`;
@@ -1916,6 +2117,15 @@ function renderInspector() {
         <option value="background">Background (pass-through)</option>
       </select>
     </div>
+    <div class="field" style="margin-bottom:8px;">
+      <label for="inspRole">Object Role</label>
+      <select id="inspRole">
+        <option value="">None</option>
+        <option value="switch">Switch</option>
+        <option value="door">Door</option>
+      </select>
+    </div>
+    <div id="inspRoleFields"></div>
     <div class="btn-row">
       <button id="btnInspDup">Duplicate</button>
       <button id="btnInspDel" class="danger">Delete</button>
@@ -1925,7 +2135,163 @@ function renderInspector() {
   const ix = body.querySelector("#inspX");
   const iy = body.querySelector("#inspY");
   const il = body.querySelector("#inspLayer");
+  const ir = body.querySelector("#inspRole");
+  const roleFields = body.querySelector("#inspRoleFields");
   il.value = sel.layer;
+  ir.value = p.role || "";
+
+  if (p.role === "switch") {
+    const idField = document.createElement("div");
+    idField.className = "field";
+    idField.style.marginBottom = "8px";
+    const idLabel = document.createElement("label");
+    idLabel.setAttribute("for", "inspSwitchId");
+    idLabel.textContent = "Switch ID";
+    const idInput = document.createElement("input");
+    idInput.id = "inspSwitchId";
+    idInput.type = "text";
+    idInput.value = p.id || "";
+    idField.appendChild(idLabel);
+    idField.appendChild(idInput);
+    roleFields.appendChild(idField);
+
+    idInput.addEventListener("change", () => {
+      const newId = idInput.value.trim();
+      const oldId = p.id;
+      if (!newId) {
+        showError("Switch ID cannot be empty.");
+        idInput.value = oldId;
+        return;
+      }
+      if (newId === oldId) {
+        idInput.value = oldId;
+        return;
+      }
+      if (isSwitchIdUsed(newId, sel.layer, sel.index)) {
+        showError("Duplicate switch ID: " + JSON.stringify(newId));
+        idInput.value = oldId;
+        return;
+      }
+      clearError();
+      recordChange(() => {
+        state.level[sel.layer][sel.index].id = newId;
+        for (const layer of ["background", "foreground"]) {
+          for (const entry of state.level[layer]) {
+            if (entry.role === "door" && entry.switch_id === oldId) {
+              entry.switch_id = newId;
+            }
+          }
+        }
+      });
+    });
+
+    const modeField = document.createElement("div");
+    modeField.className = "field";
+    modeField.style.marginBottom = "8px";
+    const modeLabel = document.createElement("label");
+    modeLabel.setAttribute("for", "inspSwitchMode");
+    modeLabel.textContent = "Deactivate Mode";
+    const modeSelect = document.createElement("select");
+    modeSelect.id = "inspSwitchMode";
+    for (const [val, txt] of [["timer", "Timer"], ["toggle", "Toggle"]]) {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = txt;
+      modeSelect.appendChild(opt);
+    }
+    modeSelect.value = p.mode === "toggle" ? "toggle" : "timer";
+    modeField.appendChild(modeLabel);
+    modeField.appendChild(modeSelect);
+    roleFields.appendChild(modeField);
+
+    modeSelect.addEventListener("change", () => {
+      const nextMode = modeSelect.value;
+      if (nextMode === p.mode) return;
+      recordChange(() => {
+        const target = state.level[sel.layer][sel.index];
+        target.mode = nextMode;
+        if (nextMode === "timer") {
+          target.timer = target.timer > 0 ? target.timer : 3.0;
+        } else {
+          delete target.timer;
+        }
+      });
+    });
+
+    if (p.mode === "timer") {
+      const timerField = document.createElement("div");
+      timerField.className = "field";
+      timerField.style.marginBottom = "8px";
+      const timerLabel = document.createElement("label");
+      timerLabel.setAttribute("for", "inspSwitchTimer");
+      timerLabel.textContent = "Deactivate After (s)";
+      const timerInput = document.createElement("input");
+      timerInput.id = "inspSwitchTimer";
+      timerInput.type = "number";
+      timerInput.min = "0.1";
+      timerInput.step = "0.1";
+      timerInput.value = String(p.timer);
+      timerField.appendChild(timerLabel);
+      timerField.appendChild(timerInput);
+      roleFields.appendChild(timerField);
+
+      timerInput.addEventListener("change", () => {
+        const val = parseFloat(timerInput.value);
+        if (!Number.isFinite(val) || val <= 0) {
+          showError("Timer duration must be a positive number.");
+          timerInput.value = String(p.timer);
+          return;
+        }
+        if (val === p.timer) return;
+        clearError();
+        recordChange(() => {
+          state.level[sel.layer][sel.index].timer = val;
+        });
+      });
+    }
+  } else if (p.role === "door") {
+    const swField = document.createElement("div");
+    swField.className = "field";
+    swField.style.marginBottom = "8px";
+    const swLabel = document.createElement("label");
+    swLabel.setAttribute("for", "inspDoorSwitch");
+    swLabel.textContent = "Connected Switch";
+    const swSelect = document.createElement("select");
+    swSelect.id = "inspDoorSwitch";
+
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "";
+    noneOpt.textContent = "(none — stays closed)";
+    swSelect.appendChild(noneOpt);
+
+    const allSwitches = getAllSwitches();
+    let foundCurrent = !p.switch_id;
+    for (const sw of allSwitches) {
+      const opt = document.createElement("option");
+      opt.value = sw.placement.id;
+      opt.textContent = `${sw.placement.id} — ${sw.placement.sprite} (${sw.placement.x},${sw.placement.y}) [${sw.layer}]`;
+      swSelect.appendChild(opt);
+      if (sw.placement.id === p.switch_id) foundCurrent = true;
+    }
+    if (!foundCurrent && p.switch_id) {
+      const missingOpt = document.createElement("option");
+      missingOpt.value = p.switch_id;
+      missingOpt.textContent = `(missing: ${p.switch_id})`;
+      swSelect.appendChild(missingOpt);
+    }
+    swSelect.value = p.switch_id || "";
+    swField.appendChild(swLabel);
+    swField.appendChild(swSelect);
+    roleFields.appendChild(swField);
+
+    swSelect.addEventListener("change", () => {
+      const nextId = swSelect.value;
+      if (nextId === (p.switch_id || "")) return;
+      recordChange(() => {
+        state.level[sel.layer][sel.index].switch_id = nextId;
+      });
+    });
+  }
 
   const applyPos = () => {
     const nx = parseInt(ix.value, 10);
@@ -1941,6 +2307,34 @@ function renderInspector() {
   iy.addEventListener("change", applyPos);
   il.addEventListener("change", () => {
     if (il.value !== sel.layer) movePlacementLayer(sel.layer, sel.index);
+  });
+  ir.addEventListener("change", () => {
+    const nextRole = ir.value;
+    if (nextRole === (p.role || "")) return;
+    clearError();
+    recordChange(() => {
+      const target = state.level[sel.layer][sel.index];
+      if (nextRole === "") {
+        delete target.role;
+        delete target.id;
+        delete target.mode;
+        delete target.timer;
+        delete target.switch_id;
+      } else if (nextRole === "switch") {
+        target.role = "switch";
+        target.id = generateSwitchId();
+        target.mode = "timer";
+        target.timer = 3.0;
+        delete target.switch_id;
+      } else if (nextRole === "door") {
+        const firstSwitch = getAllSwitches()[0];
+        target.role = "door";
+        target.switch_id = firstSwitch ? firstSwitch.placement.id : "";
+        delete target.id;
+        delete target.mode;
+        delete target.timer;
+      }
+    });
   });
   body.querySelector("#btnInspDup").addEventListener("click", () => duplicatePlacement(sel.layer, sel.index));
   body.querySelector("#btnInspDel").addEventListener("click", () => deletePlacement(sel.layer, sel.index));
@@ -2034,7 +2428,12 @@ function duplicatePlacement(layerName, idx) {
   const src = state.level[layerName][idx];
   if (!src) return;
   recordChange(() => {
-    state.level[layerName].push({ sprite: src.sprite, x: src.x + 2, y: src.y });
+    const cloned = clonePlacement(src);
+    cloned.x = src.x + 2;
+    if (cloned.role === "switch") {
+      cloned.id = generateSwitchId();
+    }
+    state.level[layerName].push(cloned);
     state.selection = { kind: "placement", layer: layerName, index: state.level[layerName].length - 1 };
   });
 }

@@ -51,28 +51,61 @@ def _build_sprite_resources(sprite_def, resource_cache, transparent_zero=True):
     return resources
 
 
-def _build_layer_group(placements, resource_cache):
+def _build_flash_palette(sprite_def, resource_cache):
+    cache_key = (sprite_def, "flash")
+    cached = resource_cache.get(cache_key)
+    if cached is not None:
+        return cached
+    num_colors = len(sprite_def.palette)
+    palette = displayio.Palette(num_colors)
+    palette.make_transparent(0)
+    for idx in range(1, num_colors):
+        palette[idx] = config.SWITCH_FLASH_COLOR
+    resource_cache[cache_key] = palette
+    return palette
+
+
+def _build_layer_group(placements, resource_cache, placement_map):
     group = displayio.Group()
     for placement in placements:
         bitmap, palette = _build_sprite_resources(
             placement.sprite, resource_cache, transparent_zero=True
         )
-        group.append(
-            displayio.TileGrid(
-                bitmap, pixel_shader=palette, x=placement.x, y=placement.y
-            )
+        tile_grid = displayio.TileGrid(
+            bitmap, pixel_shader=palette, x=placement.x, y=placement.y
         )
+        group.append(tile_grid)
+        if placement.role is not None:
+            placement_map[placement] = (tile_grid, palette)
     return group
 
 
-def _build_level_layers(level):
+def _build_level_layers(level, interactables=None):
     resource_cache = {}
+    placement_map = {}
     sky_bmp, sky_pal = _build_sprite_resources(
         level.sky, resource_cache, transparent_zero=False
     )
     sky = displayio.TileGrid(sky_bmp, pixel_shader=sky_pal, x=0, y=0)
-    bg_group = _build_layer_group(level.background, resource_cache)
-    fg_group = _build_layer_group(level.foreground, resource_cache)
+    bg_group = _build_layer_group(level.background, resource_cache, placement_map)
+    fg_group = _build_layer_group(level.foreground, resource_cache, placement_map)
+    if interactables is not None:
+        for sw in interactables.switches:
+            entry = placement_map.get(sw.placement)
+            if entry is None:
+                continue
+            tg, normal_pal = entry
+            sw.tile_grid = tg
+            sw.normal_palette = normal_pal
+            sw.flash_palette = _build_flash_palette(sw.placement.sprite, resource_cache)
+            sw.flashing = False
+        for door in interactables.doors:
+            entry = placement_map.get(door.placement)
+            if entry is None:
+                continue
+            tg, _pal = entry
+            door.tile_grid = tg
+            tg.hidden = door.open
     return sky, bg_group, fg_group
 
 
@@ -93,15 +126,15 @@ def _sync_sprite_positions(player, px, py, wrap_x=True):
         player.wrap_sprite.hidden = True
 
 
-def load_level_display(graphics, level):
-    sky, bg_group, fg_group = _build_level_layers(level)
+def load_level_display(graphics, level, interactables=None):
+    sky, bg_group, fg_group = _build_level_layers(level, interactables=interactables)
     root = graphics.display.root_group
     root[_LAYER_SKY] = sky
     root[_LAYER_BG] = bg_group
     root[_LAYER_FG] = fg_group
 
 
-def setup_display(players, level, wrap_x=True):
+def setup_display(players, level, wrap_x=True, interactables=None):
     graphics = Graphics(
         default_bg=None,
         bit_depth=config.BIT_DEPTH,
@@ -115,7 +148,7 @@ def setup_display(players, level, wrap_x=True):
         debug=False,
     )
 
-    sky, bg_group, fg_group = _build_level_layers(level)
+    sky, bg_group, fg_group = _build_level_layers(level, interactables=interactables)
     player_group = displayio.Group()
 
     square_bitmap = displayio.Bitmap(config.CUBE_SIZE, config.CUBE_SIZE, 2)
@@ -243,3 +276,16 @@ def clear_hearts(hearts):
     for heart in hearts:
         heart.active = False
         heart.sprite.hidden = True
+
+
+def sync_interactables(interactables):
+    for sw in interactables.switches:
+        should_flash = sw.flash_left > 0.0
+        if sw.tile_grid is not None and should_flash != sw.flashing:
+            sw.tile_grid.pixel_shader = (
+                sw.flash_palette if should_flash else sw.normal_palette
+            )
+            sw.flashing = should_flash
+    for door in interactables.doors:
+        if door.tile_grid is not None and door.tile_grid.hidden != door.open:
+            door.tile_grid.hidden = door.open

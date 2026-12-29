@@ -37,6 +37,10 @@ HEART_HEIGHT = 3
 HEART_RISE_SPEED = 14.0  # px/s
 MAX_HEARTS = 4
 
+# Interactive objects
+SWITCH_FLASH_COLOR = 0xFFFFFF
+SWITCH_FLASH_DURATION = 0.16  # seconds
+
 PLAYER_CONFIGS = (
     ("P1 (Blue)", BLUE_DOT_COLOR),
     ("P2 (Pink)", PINK_DOT_COLOR),
