@@ -8,67 +8,39 @@ def pixel_coord(value):
     return int(value + 0.5)
 
 
-def _build_sky(level):
-    sky_colors = []
-    color_to_idx = {}
-    for _, _, color in level.sky_bands:
-        if color not in color_to_idx:
-            color_to_idx[color] = len(sky_colors)
-            sky_colors.append(color)
-    for _, _, color in level.stars:
-        if color not in color_to_idx:
-            color_to_idx[color] = len(sky_colors)
-            sky_colors.append(color)
-
-    palette = displayio.Palette(len(sky_colors))
-    for idx, color in enumerate(sky_colors):
-        palette[idx] = color
-
-    bitmap = displayio.Bitmap(config.WIDTH, config.HEIGHT, len(sky_colors))
-    for y0, y1, color in level.sky_bands:
-        c_idx = color_to_idx[color]
-        start_y = max(0, y0)
-        end_y = min(config.HEIGHT, y1)
-        for y in range(start_y, end_y):
-            for x in range(config.WIDTH):
-                bitmap[x, y] = c_idx
-    for sx, sy, color in level.stars:
-        if 0 <= sx < config.WIDTH and 0 <= sy < config.HEIGHT:
-            bitmap[sx, sy] = color_to_idx[color]
-
-    return displayio.TileGrid(bitmap, pixel_shader=palette, x=0, y=0)
-
-
-def _build_sprite_palette(color_map):
-    keys = sorted(color_map.keys())
-    key_to_idx = {key: idx + 1 for idx, key in enumerate(keys)}
-    palette = displayio.Palette(len(keys) + 1)
-    palette[0] = 0x000000
-    palette.make_transparent(0)
-    for idx, key in enumerate(keys):
-        palette[idx + 1] = color_map[key]
-    return key_to_idx, palette
-
-
-def _build_bitmap(sprite_def, key_to_idx, bitmap_cache):
-    cached = bitmap_cache.get(sprite_def)
+def _build_sprite_resources(sprite_def, resource_cache, transparent_zero=True):
+    cache_key = (sprite_def, transparent_zero)
+    cached = resource_cache.get(cache_key)
     if cached is not None:
         return cached
-    bitmap = displayio.Bitmap(
-        sprite_def.width, sprite_def.height, len(key_to_idx) + 1
-    )
-    for cy, row in enumerate(sprite_def.rows):
-        for cx, ch in enumerate(row):
-            if ch != ".":
-                bitmap[cx, cy] = key_to_idx[ch]
-    bitmap_cache[sprite_def] = bitmap
-    return bitmap
+
+    num_colors = len(sprite_def.palette)
+    palette = displayio.Palette(num_colors)
+    for idx, color in enumerate(sprite_def.palette):
+        palette[idx] = color
+    if transparent_zero:
+        palette.make_transparent(0)
+
+    width = sprite_def.width
+    height = sprite_def.height
+    pixels = sprite_def.pixels
+    bitmap = displayio.Bitmap(width, height, num_colors)
+    for cy in range(height):
+        row_offset = cy * width
+        for cx in range(width):
+            bitmap[cx, cy] = pixels[row_offset + cx]
+
+    resources = (bitmap, palette)
+    resource_cache[cache_key] = resources
+    return resources
 
 
-def _build_layer_group(placements, palette, key_to_idx, bitmap_cache):
+def _build_layer_group(placements, resource_cache):
     group = displayio.Group()
     for placement in placements:
-        bitmap = _build_bitmap(placement.sprite, key_to_idx, bitmap_cache)
+        bitmap, palette = _build_sprite_resources(
+            placement.sprite, resource_cache, transparent_zero=True
+        )
         group.append(
             displayio.TileGrid(
                 bitmap, pixel_shader=palette, x=placement.x, y=placement.y
@@ -107,17 +79,15 @@ def setup_display(players, level):
         debug=False,
     )
 
-    key_to_idx, sprite_palette = _build_sprite_palette(level.palette)
-    bitmap_cache = {}
+    resource_cache = {}
 
-    sky = _build_sky(level)
-    bg_group = _build_layer_group(
-        level.background, sprite_palette, key_to_idx, bitmap_cache
+    sky_bmp, sky_pal = _build_sprite_resources(
+        level.sky, resource_cache, transparent_zero=False
     )
+    sky = displayio.TileGrid(sky_bmp, pixel_shader=sky_pal, x=0, y=0)
+    bg_group = _build_layer_group(level.background, resource_cache)
     player_group = displayio.Group()
-    fg_group = _build_layer_group(
-        level.foreground, sprite_palette, key_to_idx, bitmap_cache
-    )
+    fg_group = _build_layer_group(level.foreground, resource_cache)
 
     square_bitmap = displayio.Bitmap(config.CUBE_SIZE, config.CUBE_SIZE, 2)
     square_bitmap[1, 1] = 1

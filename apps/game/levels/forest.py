@@ -1,30 +1,17 @@
 """Twilight forest level definition."""
 
 from . import Level, SpritePlacement
-from ..sprites import (
-    FOREST_FLOOR,
-    FOREST_PALETTE,
-    GRASS_TUFT_SMALL,
-    GRASS_TUFT_WIDE,
-    HILL_RIGHT,
-    PINE_TREE,
-    SMALL_PINE,
-    TALL_TREE,
-)
+from ..sprites import load_sprite
 
-SKY_BANDS = (
-    (0, 14, 0x000011),   # deep night indigo
-    (14, 24, 0x001122),  # midnight blue-teal
-    (24, 31, 0x111133),  # twilight horizon glow
-)
-
-STARS = (
-    (7, 3, 0x8888AA),
-    (18, 5, 0x556688),
-    (34, 2, 0x8888AA),
-    (44, 6, 0x556688),
-    (58, 4, 0x8888AA),
-)
+# Load each unique BMP once so repeated placements share SpriteDef identity.
+SKY = load_sprite("sky_forest.bmp")
+TALL_TREE = load_sprite("tall_tree.bmp")
+PINE_TREE = load_sprite("pine_tree.bmp")
+SMALL_PINE = load_sprite("small_pine.bmp")
+GRASS_TUFT_WIDE = load_sprite("grass_tuft_wide.bmp")
+GRASS_TUFT_SMALL = load_sprite("grass_tuft_small.bmp")
+HILL_RIGHT = load_sprite("hill_right.bmp")
+FOREST_FLOOR = load_sprite("forest_floor.bmp")
 
 # Non-solid background layer: players move in front of these sprites.
 BACKGROUND = (
@@ -56,9 +43,7 @@ SPAWN_POINTS = (
 
 FOREST_LEVEL = Level(
     "forest",
-    FOREST_PALETTE,
-    SKY_BANDS,
-    STARS,
+    SKY,
     BACKGROUND,
     FOREGROUND,
     SPAWN_POINTS,

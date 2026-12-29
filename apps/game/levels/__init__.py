@@ -1,6 +1,6 @@
 """Pure-Python level abstraction and registry."""
 
-from ..sprites import solid_rects_from_rows
+from ..sprites import solid_rects_from_pixels
 
 
 class SpritePlacement:
@@ -18,25 +18,25 @@ class Level:
     def __init__(
         self,
         name,
-        palette,
-        sky_bands,
-        stars,
+        sky,
         background,
         foreground,
         spawn_points,
     ):
         self.name = name
-        self.palette = palette
-        self.sky_bands = tuple(sky_bands)
-        self.stars = tuple(stars)
+        self.sky = sky
         self.background = tuple(background)
         self.foreground = tuple(foreground)
         self.spawn_points = tuple(spawn_points)
         rects = []
         for placement in self.foreground:
             rects.extend(
-                solid_rects_from_rows(
-                    placement.sprite.rows, placement.x, placement.y
+                solid_rects_from_pixels(
+                    placement.sprite.pixels,
+                    placement.sprite.width,
+                    placement.sprite.height,
+                    placement.x,
+                    placement.y,
                 )
             )
         self.solid_rects = tuple(rects)
