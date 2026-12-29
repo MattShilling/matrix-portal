@@ -1,10 +1,16 @@
-# Game App (Xbox Controller Cube Mover)
+# Game App (Two-Player Cube Mover)
 
-Connects to an Xbox Wireless Controller (Model 1914) over Bluetooth and moves a filled white 3×3 cube inside a 64×32 RGB LED matrix outlined with a 1-pixel magenta border. The cube is clamped to `x ∈ [1, 60]`, `y ∈ [1, 28]` so it cannot overlap or cross the border.
+Connects up to two Bluetooth game controllers — such as an Xbox Wireless Controller (Model 1914) and a PS5 DualSense controller (Model CFI-ZCT1W) — to a 64×32 RGB LED matrix outlined with a 1-pixel magenta border.
+
+- **Player 1 (first controller connected)**: 3×3 white square with a **blue** center dot (starts at `x=19, y=14`).
+- **Player 2 (second controller connected)**: 3×3 white square with a **pink** center dot (starts at `x=42, y=14`).
+- Extra controllers beyond two are ignored while both player slots are occupied.
+- Both squares clamp to `x ∈ [1, 60]`, `y ∈ [1, 28]` and block each other from overlapping (side-by-side and corner touching are allowed; diagonal pushes slide along the unblocked axis).
+- Disconnecting a controller leaves its square visible and solid at its last position until a controller reconnects into the open slot.
 
 ## Controls
 
-- **D-pad** or **Left Stick**: Move the 3×3 white cube up, down, left, or right. (D-pad takes priority per axis when both are active.)
+- **D-pad** or **Left Stick**: Move your 3×3 square up, down, left, or right. (D-pad takes priority per axis when both are active.)
 
 ## Dependencies
 
@@ -25,5 +31,12 @@ This app requires **Bluepad32** firmware flashed onto the onboard AirLift ESP32 
 ## Pairing the Xbox Controller (Model 1914)
 
 - Xbox Wireless Controller Model 1914 requires **Xbox firmware v5.15+** for BLE support. If it does not connect, update it using the Xbox Accessories app on Windows or an Xbox console.
-- Turn the controller on, then hold the **Pair** button for 3 seconds until the Xbox logo flashes rapidly. Once connected, the serial REPL prints `Connected: ...`.
-- Subsequent power-ons reconnect automatically. Turning the controller off prints `Disconnected: ...` and leaves the cube at its last position.
+- Turn the controller on, then hold the **Pair** button for 3 seconds until the Xbox logo flashes rapidly. Once connected, the serial REPL prints `Connected P1 (Blue): idx=...` or `Connected P2 (Pink): idx=...`.
+- Subsequent power-ons reconnect automatically. Turning the controller off prints `Disconnected ...` and leaves its square at its last position.
+
+## Pairing the PS5 DualSense Controller (CFI-ZCT1W)
+
+- Make sure the controller is powered off (hold **PS** for ~10 seconds if awake), then hold **Create** and **PS** together until the light bar blinks rapidly to enter Bluetooth pairing mode.
+- **Multi-device pairing firmware note:** If the DualSense is updated to Sony's multi-device pairing firmware (using `face button + PS`), keep holding the button combo a few seconds longer than Sony's prompt until it connects (see Bluepad32 issue #183). If it still fails to pair while the Xbox controller is connected, power off the Xbox controller, pair the DualSense first while Bluepad32 is idle, then turn the Xbox controller back on.
+- Once connected, the serial REPL prints `Connected P1 (Blue): idx=...` or `Connected P2 (Pink): idx=...`.
+- Subsequent power-ons reconnect automatically. Turning the controller off prints `Disconnected ...` and leaves its square at its last position.
