@@ -1,19 +1,14 @@
 WIDTH = 64
 HEIGHT = 32
-BORDER_COLOR = 0xFF00FF
+BIT_DEPTH = 4
 CUBE_COLOR = 0xFFFFFF
 BLUE_DOT_COLOR = 0x0000FF
 PINK_DOT_COLOR = 0xFF55AA
 CUBE_SIZE = 3
 
-# 1px magenta border occupies x=0, x=63, y=0, y=31.
-MIN_X = 1
-MAX_X = WIDTH - 1 - CUBE_SIZE  # 60
-MIN_Y = 1
-MAX_Y = HEIGHT - 1 - CUBE_SIZE  # 28
-START_Y = MAX_Y  # 28 (resting on bottom border)
-P1_START_X = 19
-P2_START_X = 42
+# Arena bounds (horizontal wraps across x=0/x=63; solid floor lives in level foreground)
+MIN_Y = 0
+DEFAULT_LEVEL = "forest"
 
 # Input & loop timing
 STICK_DEADZONE = 180
@@ -36,6 +31,6 @@ AIR_DRAG = 0.0          # Preserve launch velocity when coasting mid-air
 EPS = 1e-4
 
 PLAYER_CONFIGS = (
-    ("P1 (Blue)", P1_START_X, START_Y, BLUE_DOT_COLOR),
-    ("P2 (Pink)", P2_START_X, START_Y, PINK_DOT_COLOR),
+    ("P1 (Blue)", BLUE_DOT_COLOR),
+    ("P2 (Pink)", PINK_DOT_COLOR),
 )

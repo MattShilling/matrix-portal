@@ -8,14 +8,15 @@ from digitalio import DigitalInOut
 from . import config
 from .display import setup_display, sync_player
 from .input import read_player_input
+from .levels import get_level
 from .physics import step_player
 from .players import assign_slot, create_players, release_slot
 
 
 def run():
-    players = create_players()
-    setup_display(players)
-
+    level = get_level(config.DEFAULT_LEVEL)
+    players = create_players(level.spawn_points)
+    setup_display(players, level)
     spi = busio.SPI(board.SCK, board.MOSI, board.MISO)
     bp32 = Bluepad32(
         spi,
@@ -65,7 +66,7 @@ def run():
             else:
                 move_x = 0
                 jump_held = False
-            step_player(player, other, move_x, jump_held, dt)
+            step_player(player, other, move_x, jump_held, dt, level.solid_rects)
             dot_on = player.gamepad is not None or disconnected_dot_on
             sync_player(player, dot_on)
 

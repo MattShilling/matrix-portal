@@ -1,14 +1,17 @@
-# Game App (Two-Player Gravity Cube Jumper)
+# Game App (Two-Player Forest Cube Jumper)
 
-Connects up to two Bluetooth game controllers — such as an Xbox Wireless Controller (Model 1914) and a PS5 DualSense controller (Model CFI-ZCT1W) — to a 64×32 RGB LED matrix outlined with a 1-pixel magenta border.
+Connects up to two Bluetooth game controllers — such as an Xbox Wireless Controller (Model 1914) and a PS5 DualSense controller (Model CFI-ZCT1W) — to a 64×32 RGB LED matrix set in a **twilight forest level** (`bit_depth=4`).
 
-- **Player 1 (first controller connected)**: 3×3 white square with a **blue** center dot (starts at bottom row `x=19, y=28`).
-- **Player 2 (second controller connected)**: 3×3 white square with a **pink** center dot (starts at bottom row `x=42, y=28`).
+- **Player 1 (first controller connected)**: 3×3 white square with a **blue** center dot (spawns on flat grass at `x=10, y=28`).
+- **Player 2 (second controller connected)**: 3×3 white square with a **pink** center dot (spawns on flat grass at `x=27, y=28`).
 - Extra controllers beyond two are ignored while both player slots are occupied.
-- Gravity pulls both squares down onto the bottom border (`y=28`) or onto top of the other square. Both squares clamp to `x ∈ [1, 60]`, `y ∈ [1, 28]` and block each other from overlapping.
+- **Two-layer level system**:
+  - **Background layer** (non-solid): trees and grass tufts; player squares move freely in front of them.
+  - **Foreground layer** (solid): 1-pixel green floor at `y=31` and a 3-terrace hill on the right (`x=37..60, y=23..30`); squares stop against the hill side and stand on each terrace. Collision rectangles are generated automatically from foreground sprite pixels.
+- **Horizontal screen wrap**: moving off the left or right edge wraps smoothly across `x=0` / `x=63` (rendered with a wrap ghost sprite). Top ceiling clamps at `y=0`.
 - Horizontal movement has ground momentum (acceleration and friction). Jumping carries your horizontal velocity through the air with zero air drag when coasting and light mid-air steering when holding Left/Right.
-- Landing on the bottom border or standing on top of the other square counts as grounded and resets your double jump.
-- Disconnecting a controller leaves its square visible and solid; gravity still pulls it down onto the floor or other square, and its center dot blinks between its player color and white until a controller reconnects into the open slot.
+- Landing on the green floor, a hill terrace, or top of the other square counts as grounded and resets your double jump.
+- Disconnecting a controller leaves its square visible and solid; gravity still pulls it down onto the floor, hill, or other square, and its center dot blinks between its player color and white until a controller reconnects into the open slot.
 
 ## Controls
 
@@ -19,12 +22,15 @@ Connects up to two Bluetooth game controllers — such as an Xbox Wireless Contr
 
 | Module | Responsibility |
 | --- | --- |
-| `config.py` | Display dimensions, colors, arena bounds, physics tuning, timing, and `PLAYER_CONFIGS` |
-| `players.py` | `Player` state class, `create_players`, `assign_slot`, and `release_slot` |
+| `config.py` | Display dimensions, `BIT_DEPTH`, player colors, ceiling/default level, physics tuning, timing, and `PLAYER_CONFIGS` |
+| `sprites.py` | Pure-Python `SpriteDef`, `solid_rects_from_rows`, `FOREST_PALETTE`, and pixel-art forest sprites |
+| `levels/__init__.py` | Pure-Python `SpritePlacement`, `Level`, `LEVELS` registry, and `get_level` |
+| `levels/forest.py` | Twilight forest sky gradient, stars, background trees/grass, foreground floor/hill, and player spawn points |
+| `players.py` | `Player` state class (with wrap ghost sprite), `create_players`, `assign_slot`, and `release_slot` |
 | `input.py` | Controller input reading (`read_player_input` for horizontal axis and A/Cross jump) |
-| `physics.py` | Pure-Python gravity, momentum, velocity carryover, and AABB collision/stacking |
-| `display.py` | `Graphics` setup, magenta border, shared 3×3 `Bitmap`, per-player `Palette`/`TileGrid`, and `sync_player` blinking/position updates |
-| `__init__.py` | Thin `run()` loop wiring display, `Bluepad32`, frame `dt`, input, physics, blink timer, and visual sync |
+| `physics.py` | Pure-Python gravity, momentum, velocity carryover, horizontal wrap, and solid-rect/player AABB collision |
+| `display.py` | 4-layer `displayio` scene (`sky`, `bg_group`, `player_group`, `fg_group`), cached sprite bitmaps, and `sync_player` |
+| `__init__.py` | Thin `run()` loop wiring default level, display, `Bluepad32`, frame `dt`, input, physics, blink timer, and visual sync |
 
 ## Dependencies
 

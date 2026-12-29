@@ -7,6 +7,7 @@ class Player:
         self.dot_color = dot_color
         self.gamepad = None
         self.sprite = None
+        self.wrap_sprite = None
         self.palette = None
         self.dot_visible = True
         self.x = float(start_x)
@@ -18,8 +19,12 @@ class Player:
         self.prev_jump_held = False
 
 
-def create_players(configs=None):
-    return [Player(*cfg) for cfg in (configs or config.PLAYER_CONFIGS)]
+def create_players(spawn_points, configs=None):
+    cfgs = configs or config.PLAYER_CONFIGS
+    return [
+        Player(name, sx, sy, dot_color)
+        for (name, dot_color), (sx, sy) in zip(cfgs, spawn_points)
+    ]
 
 
 def assign_slot(players, gp):
