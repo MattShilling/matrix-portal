@@ -1,0 +1,21 @@
+{
+  "name": "dark_mountain",
+  "sky": "dark_mountain.bmp",
+  "background": [
+    { "sprite": "pine_tree.bmp", "x": -4, "y": 16 },
+    { "sprite": "small_pine.bmp", "x": 16, "y": 19 }
+  ],
+  "foreground": [
+    { "sprite": "forest_floor.bmp", "x": 0, "y": 31 },
+    { "sprite": "hill_right.bmp", "x": 33, "y": 24 },
+    { "sprite": "hill_right.bmp", "x": 44, "y": 18 },
+    { "sprite": "hill_right.bmp", "x": 64, "y": 24 },
+    { "sprite": "dirt_block.bmp", "x": 41, "y": 24 },
+    { "sprite": "dirt_block.bmp", "x": 48, "y": 24 },
+    { "sprite": "dirt_block.bmp", "x": 37, "y": 26 }
+  ],
+  "spawn_points": [
+    [10, 28],
+    [5, 28]
+  ]
+}

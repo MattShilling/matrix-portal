@@ -232,6 +232,48 @@
     color: var(--muted);
   }
 
+  #toolSelect {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .brush-size-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 5px;
+  }
+
+  .brush-size-row input[type="range"] {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .brush-size-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    min-width: 26px;
+    text-align: right;
+    color: var(--text);
+  }
+
+  .floating-actions {
+    display: none;
+    margin-top: 5px;
+  }
+
+  .floating-actions.visible {
+    display: flex;
+    gap: 5px;
+  }
+
+  .floating-actions > button {
+    flex: 1;
+  }
+
   .row {
     display: flex;
     gap: 5px;
@@ -549,6 +591,37 @@
         <button class="tool-btn" data-tool="fill" id="toolFill">
           <span>Fill</span><span class="tool-key">G</span>
         </button>
+        <button class="tool-btn" data-tool="select" id="toolSelect">
+          <span>Select</span><span class="tool-key">M</span>
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <h4 class="section-title">Brush</h4>
+      <div class="brush-size-row">
+        <input id="brushSizeRange" type="range" min="1" max="8" step="1" value="1" aria-label="Brush size">
+        <span id="brushSizeLabel" class="brush-size-label">1px</span>
+      </div>
+      <div class="row">
+        <button type="button" id="brushShapeSquare" class="brush-shape-btn active" data-shape="square">Square</button>
+        <button type="button" id="brushShapeCircle" class="brush-shape-btn" data-shape="circle">Circle</button>
+      </div>
+    </div>
+
+    <div>
+      <h4 class="section-title">Selection</h4>
+      <div class="row" style="margin-bottom:5px">
+        <button type="button" id="btnCopy" title="Copy selection (Cmd/Ctrl+C)" disabled>Copy</button>
+        <button type="button" id="btnCut" title="Cut selection (Cmd/Ctrl+X)" disabled>Cut</button>
+      </div>
+      <div class="row">
+        <button type="button" id="btnPaste" title="Paste clipboard (Cmd/Ctrl+V)" disabled>Paste</button>
+        <button type="button" id="btnDeselect" title="Clear selection (Esc)" disabled>Clear Sel</button>
+      </div>
+      <div id="floatingActions" class="floating-actions">
+        <button type="button" id="btnStampFloating" class="primary" title="Stamp floating paste (Enter)">Stamp</button>
+        <button type="button" id="btnCancelFloating" class="danger" title="Cancel floating paste (Esc)">Cancel</button>
       </div>
     </div>
 
@@ -589,6 +662,8 @@
       <div class="snap-note">
         Right-click: erase to 0.<br>
         Alt+click: eyedropper.<br>
+        M: select · [ / ]: brush size.<br>
+        Cmd/Ctrl+C/X/V: copy/cut/paste.<br>
         Drop a <code>.bmp</code> anywhere to open.
       </div>
     </div>
@@ -665,6 +740,8 @@
   <span>Size: <span id="statSize" class="val">16×16</span></span>
   <span>Cursor: <span id="statCursor" class="val">-, -</span></span>
   <span>Tool: <span id="statTool" class="val">pencil</span></span>
+  <span>Brush: <span id="statBrush" class="val">1px sq</span></span>
+  <span>Sel: <span id="statSel" class="val">-</span></span>
   <span>Colors: <span id="statColors" class="val">2/256</span></span>
   <span>Hex: <span id="statHex" class="val">#22AA22</span></span>
   <span class="spacer"></span>
@@ -915,6 +992,13 @@ const state = {
   pixels: new Uint8Array(16 * 16),
   selectedColor: 1,
   tool: "pencil",
+  brushSize: 1,
+  brushShape: "square",
+  selection: null,
+  isSelecting: false,
+  selectAnchor: null,
+  clipboard: null,
+  floating: null,
   zoom: 16,
   showGrid: true,
   snap4: true,
@@ -947,6 +1031,16 @@ const el = {
   warnText: document.getElementById("warnText"),
   btnWarnSnap: document.getElementById("btnWarnSnap"),
   toolButtons: Array.from(document.querySelectorAll(".tool-btn")),
+  brushSizeRange: document.getElementById("brushSizeRange"),
+  brushSizeLabel: document.getElementById("brushSizeLabel"),
+  brushShapeButtons: Array.from(document.querySelectorAll(".brush-shape-btn")),
+  btnCopy: document.getElementById("btnCopy"),
+  btnCut: document.getElementById("btnCut"),
+  btnPaste: document.getElementById("btnPaste"),
+  btnDeselect: document.getElementById("btnDeselect"),
+  floatingActions: document.getElementById("floatingActions"),
+  btnStampFloating: document.getElementById("btnStampFloating"),
+  btnCancelFloating: document.getElementById("btnCancelFloating"),
   btnUndo: document.getElementById("btnUndo"),
   btnRedo: document.getElementById("btnRedo"),
   btnFlipH: document.getElementById("btnFlipH"),
@@ -977,6 +1071,8 @@ const el = {
   statSize: document.getElementById("statSize"),
   statCursor: document.getElementById("statCursor"),
   statTool: document.getElementById("statTool"),
+  statBrush: document.getElementById("statBrush"),
+  statSel: document.getElementById("statSel"),
   statColors: document.getElementById("statColors"),
   statHex: document.getElementById("statHex"),
   statSaveMode: document.getElementById("statSaveMode"),
@@ -1011,6 +1107,7 @@ function applySnapshot(snap) {
   state.selectedColor = Math.min(snap.selectedColor, state.palette.length - 1);
   el.resizeW.value = String(state.width);
   el.resizeH.value = String(state.height);
+  clipSelectionToCanvas();
   renderAll();
 }
 
@@ -1024,6 +1121,10 @@ function pushUndo(snap) {
 }
 
 function undo() {
+  if (state.floating) {
+    cancelFloating();
+    return;
+  }
   if (!state.undoStack.length) return;
   state.redoStack.push(cloneSnapshot());
   applySnapshot(state.undoStack.pop());
@@ -1032,6 +1133,9 @@ function undo() {
 }
 
 function redo() {
+  if (state.floating) {
+    cancelFloating();
+  }
   if (!state.redoStack.length) return;
   state.undoStack.push(cloneSnapshot());
   applySnapshot(state.redoStack.pop());
@@ -1089,6 +1193,16 @@ function updateStatusBar() {
     ? state.hoverX + ", " + state.hoverY
     : "-, -";
   el.statTool.textContent = state.tool;
+  el.statBrush.textContent = state.brushSize + "px " + (state.brushShape === "circle" ? "ci" : "sq");
+  if (state.floating) {
+    const f = state.floating;
+    el.statSel.textContent = "float " + f.width + "×" + f.height + " @ " + f.x + "," + f.y;
+  } else if (state.selection) {
+    const s = state.selection;
+    el.statSel.textContent = s.w + "×" + s.h + " @ " + s.x + "," + s.y;
+  } else {
+    el.statSel.textContent = "-";
+  }
   el.statColors.textContent = state.palette.length + "/256";
   el.statHex.textContent = state.selectedColor === 0
     ? "TRANSP"
@@ -1183,11 +1297,98 @@ function renderEditorCanvas() {
     ctx.stroke();
   }
 
-  if (state.hoverX >= 0 && state.hoverX < state.width && state.hoverY >= 0 && state.hoverY < state.height) {
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+  if (state.floating) {
+    const f = state.floating;
+    for (let sy = 0; sy < f.height; sy++) {
+      const cy = f.y + sy;
+      if (cy < 0 || cy >= state.height) continue;
+      const srcRow = sy * f.width;
+      for (let sx = 0; sx < f.width; sx++) {
+        const cx = f.x + sx;
+        if (cx < 0 || cx >= state.width) continue;
+        const idx = f.pixels[srcRow + sx];
+        if (idx > 0) {
+          ctx.fillStyle = f.palette[idx] || "#FF00FF";
+          ctx.fillRect(cx * z, cy * z, z, z);
+        }
+      }
+    }
+    ctx.fillStyle = "rgba(76, 139, 245, 0.10)";
+    ctx.fillRect(f.x * z, f.y * z, f.width * z, f.height * z);
     ctx.lineWidth = 1;
-    ctx.strokeRect(state.hoverX * z + 0.5, state.hoverY * z + 0.5, z - 1, z - 1);
+    ctx.setLineDash([4, 4]);
+    ctx.lineDashOffset = 0;
+    ctx.strokeStyle = "#4c8bf5";
+    ctx.strokeRect(f.x * z + 0.5, f.y * z + 0.5, f.width * z - 1, f.height * z - 1);
+    ctx.lineDashOffset = 4;
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.strokeRect(f.x * z + 0.5, f.y * z + 0.5, f.width * z - 1, f.height * z - 1);
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+  } else if (state.selection) {
+    const s = state.selection;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.lineDashOffset = 0;
+    ctx.strokeStyle = "#000000";
+    ctx.strokeRect(s.x * z + 0.5, s.y * z + 0.5, s.w * z - 1, s.h * z - 1);
+    ctx.lineDashOffset = 4;
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.strokeRect(s.x * z + 0.5, s.y * z + 0.5, s.w * z - 1, s.h * z - 1);
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
   }
+
+  if (!state.floating && state.hoverX >= 0 && state.hoverX < state.width && state.hoverY >= 0 && state.hoverY < state.height) {
+    if (state.tool === "pencil" || state.tool === "eraser") {
+      const offsets = getBrushOffsets(state.brushSize, state.brushShape);
+      const covered = new Set();
+      const cells = [];
+      for (const [dx, dy] of offsets) {
+        const cx = state.hoverX + dx;
+        const cy = state.hoverY + dy;
+        if (cx < 0 || cy < 0 || cx >= state.width || cy >= state.height) continue;
+        covered.add(cx + "," + cy);
+        cells.push([cx, cy]);
+      }
+      if (state.brushSize > 1) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.10)";
+        for (const [cx, cy] of cells) {
+          ctx.fillRect(cx * z, cy * z, z, z);
+        }
+      }
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const [cx, cy] of cells) {
+        const px = cx * z;
+        const py = cy * z;
+        if (!covered.has(cx + "," + (cy - 1))) {
+          ctx.moveTo(px, py + 0.5);
+          ctx.lineTo(px + z, py + 0.5);
+        }
+        if (!covered.has(cx + "," + (cy + 1))) {
+          ctx.moveTo(px, py + z - 0.5);
+          ctx.lineTo(px + z, py + z - 0.5);
+        }
+        if (!covered.has((cx - 1) + "," + cy)) {
+          ctx.moveTo(px + 0.5, py);
+          ctx.lineTo(px + 0.5, py + z);
+        }
+        if (!covered.has((cx + 1) + "," + cy)) {
+          ctx.moveTo(px + z - 0.5, py);
+          ctx.lineTo(px + z - 0.5, py + z);
+        }
+      }
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(state.hoverX * z + 0.5, state.hoverY * z + 0.5, z - 1, z - 1);
+    }
+  }
+
+  el.editorCanvas.style.cursor = pointInFloating(state.hoverX, state.hoverY) ? "move" : "crosshair";
 }
 
 function renderPreviewCanvas(canvas, ctx, scale) {
@@ -1209,6 +1410,23 @@ function renderPreviewCanvas(canvas, ctx, scale) {
       }
     }
   }
+  if (state.floating) {
+    const f = state.floating;
+    for (let sy = 0; sy < f.height; sy++) {
+      const cy = f.y + sy;
+      if (cy < 0 || cy >= state.height) continue;
+      const srcRow = sy * f.width;
+      for (let sx = 0; sx < f.width; sx++) {
+        const cx = f.x + sx;
+        if (cx < 0 || cx >= state.width) continue;
+        const idx = f.pixels[srcRow + sx];
+        if (idx > 0) {
+          ctx.fillStyle = f.palette[idx] || "#FF00FF";
+          ctx.fillRect(cx * scale, cy * scale, scale, scale);
+        }
+      }
+    }
+  }
 }
 
 function renderAll() {
@@ -1217,6 +1435,7 @@ function renderAll() {
   renderPreviewCanvas(el.preview1x, preview1xCtx, 1);
   renderPreviewCanvas(el.preview2x, preview2xCtx, 2);
   updateHistoryButtons();
+  updateSelectionButtons();
   updateStatusBar();
 }
 
@@ -1229,22 +1448,327 @@ function fitZoom() {
   renderEditorCanvas();
 }
 
+function getBrushOffsets(size, shape) {
+  const s = Math.max(1, Math.min(8, Math.floor(size) || 1));
+  const min = -Math.floor((s - 1) / 2);
+  const max = min + s - 1;
+  const cx = (min + max) / 2;
+  const cy = (min + max) / 2;
+  const useCircle = shape === "circle" && s >= 3;
+  const maxDistSq = useCircle ? Math.pow((s - 0.4) / 2, 2) : Infinity;
+  const offsets = [];
+  for (let dy = min; dy <= max; dy++) {
+    for (let dx = min; dx <= max; dx++) {
+      if (useCircle) {
+        const ddx = dx - cx;
+        const ddy = dy - cy;
+        if (ddx * ddx + ddy * ddy > maxDistSq) continue;
+      }
+      offsets.push([dx, dy]);
+    }
+  }
+  return offsets;
+}
+
+function normalizeRect(ax, ay, bx, by, width, height) {
+  const x0 = Math.max(0, Math.min(width - 1, Math.min(ax, bx)));
+  const y0 = Math.max(0, Math.min(height - 1, Math.min(ay, by)));
+  const x1 = Math.max(0, Math.min(width - 1, Math.max(ax, bx)));
+  const y1 = Math.max(0, Math.min(height - 1, Math.max(ay, by)));
+  return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+function resolvePaletteMapping(sourcePalette, sourcePixels, destPalette, floatX, floatY, width, height, destWidth, destHeight) {
+  const nextPalette = destPalette.slice();
+  const mapping = new Map([[0, 0]]);
+  for (let sy = 0; sy < height; sy++) {
+    const cy = floatY + sy;
+    if (cy < 0 || cy >= destHeight) continue;
+    const rowOff = sy * width;
+    for (let sx = 0; sx < width; sx++) {
+      const cx = floatX + sx;
+      if (cx < 0 || cx >= destWidth) continue;
+      const srcIdx = sourcePixels[rowOff + sx];
+      if (srcIdx === 0 || mapping.has(srcIdx)) continue;
+      const hex = (sourcePalette[srcIdx] || "#FF00FF").toUpperCase();
+      let matched = -1;
+      for (let i = 1; i < nextPalette.length; i++) {
+        if (nextPalette[i].toUpperCase() === hex) {
+          matched = i;
+          break;
+        }
+      }
+      if (matched === -1) {
+        if (nextPalette.length < 256) {
+          matched = nextPalette.length;
+          nextPalette.push(hex);
+        } else {
+          const [tr, tg, tb] = hexToRgb(hex);
+          let bestIdx = 1;
+          let bestDist = Infinity;
+          for (let i = 1; i < nextPalette.length; i++) {
+            const [pr, pg, pb] = hexToRgb(nextPalette[i]);
+            const dist = (tr - pr) * (tr - pr) + (tg - pg) * (tg - pg) + (tb - pb) * (tb - pb);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestIdx = i;
+            }
+          }
+          matched = bestIdx;
+        }
+      }
+      mapping.set(srcIdx, matched);
+    }
+  }
+  return { mapping, palette: nextPalette };
+}
+
+function setBrushSize(size) {
+  const next = Math.max(1, Math.min(8, Math.floor(Number(size)) || 1));
+  state.brushSize = next;
+  el.brushSizeRange.value = String(next);
+  el.brushSizeLabel.textContent = next + "px";
+  renderEditorCanvas();
+  updateStatusBar();
+}
+
+function setBrushShape(shape) {
+  const next = shape === "circle" ? "circle" : "square";
+  state.brushShape = next;
+  for (const btn of el.brushShapeButtons) {
+    btn.classList.toggle("active", btn.dataset.shape === next);
+  }
+  renderEditorCanvas();
+  updateStatusBar();
+}
+
+function updateSelectionButtons() {
+  const hasSel = Boolean(state.selection || state.floating);
+  el.btnCopy.disabled = !hasSel;
+  el.btnCut.disabled = !hasSel;
+  el.btnPaste.disabled = !state.clipboard;
+  el.btnDeselect.disabled = !hasSel;
+  el.floatingActions.classList.toggle("visible", Boolean(state.floating));
+}
+
+function clipSelectionToCanvas() {
+  if (!state.selection) return;
+  const s = state.selection;
+  const x0 = Math.max(0, s.x);
+  const y0 = Math.max(0, s.y);
+  const x1 = Math.min(state.width, s.x + s.w);
+  const y1 = Math.min(state.height, s.y + s.h);
+  if (x1 <= x0 || y1 <= y0) {
+    state.selection = null;
+  } else {
+    state.selection = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+}
+
+function pointInFloating(x, y) {
+  const f = state.floating;
+  if (!f) return false;
+  return x >= f.x && y >= f.y && x < f.x + f.width && y < f.y + f.height;
+}
+
+function copySelection() {
+  if (state.floating) {
+    const f = state.floating;
+    state.clipboard = {
+      width: f.width,
+      height: f.height,
+      palette: f.palette.slice(),
+      pixels: new Uint8Array(f.pixels),
+    };
+    updateSelectionButtons();
+    updateStatusBar();
+    return;
+  }
+  if (!state.selection) return;
+  const s = state.selection;
+  const pixels = new Uint8Array(s.w * s.h);
+  for (let sy = 0; sy < s.h; sy++) {
+    const srcOff = (s.y + sy) * state.width + s.x;
+    pixels.set(state.pixels.subarray(srcOff, srcOff + s.w), sy * s.w);
+  }
+  state.clipboard = {
+    width: s.w,
+    height: s.h,
+    palette: state.palette.slice(),
+    pixels,
+  };
+  updateSelectionButtons();
+  updateStatusBar();
+}
+
+function clearSelectionPixels() {
+  if (state.floating) {
+    cancelFloating();
+    return;
+  }
+  if (!state.selection) return;
+  const s = state.selection;
+  let hasNonZero = false;
+  for (let sy = 0; sy < s.h && !hasNonZero; sy++) {
+    const rowOff = (s.y + sy) * state.width;
+    for (let sx = 0; sx < s.w; sx++) {
+      if (state.pixels[rowOff + s.x + sx] !== 0) {
+        hasNonZero = true;
+        break;
+      }
+    }
+  }
+  if (!hasNonZero) return;
+  pushUndo();
+  for (let sy = 0; sy < s.h; sy++) {
+    const rowOff = (s.y + sy) * state.width;
+    for (let sx = 0; sx < s.w; sx++) {
+      state.pixels[rowOff + s.x + sx] = 0;
+    }
+  }
+  setDirty(true);
+  renderAll();
+}
+
+function cutSelection() {
+  if (!state.floating && !state.selection) return;
+  copySelection();
+  clearSelectionPixels();
+}
+
+function startPaste() {
+  if (!state.clipboard) return;
+  if (state.floating) {
+    commitFloating();
+  }
+  const clip = state.clipboard;
+  let px = 0;
+  let py = 0;
+  if (state.selection) {
+    px = state.selection.x;
+    py = state.selection.y;
+  } else if (state.hoverX >= 0 && state.hoverY >= 0) {
+    px = Math.max(0, Math.min(Math.max(0, state.width - clip.width), state.hoverX));
+    py = Math.max(0, Math.min(Math.max(0, state.height - clip.height), state.hoverY));
+  }
+  state.floating = {
+    x: px,
+    y: py,
+    width: clip.width,
+    height: clip.height,
+    palette: clip.palette.slice(),
+    pixels: new Uint8Array(clip.pixels),
+    isDragging: false,
+    dragOffsetX: 0,
+    dragOffsetY: 0,
+  };
+  state.selection = null;
+  state.tool = "select";
+  for (const btn of el.toolButtons) {
+    btn.classList.toggle("active", btn.dataset.tool === "select");
+  }
+  updateSelectionButtons();
+  renderEditorCanvas();
+  renderPreviewCanvas(el.preview1x, preview1xCtx, 1);
+  renderPreviewCanvas(el.preview2x, preview2xCtx, 2);
+  updateStatusBar();
+}
+
+function commitFloating() {
+  if (!state.floating) return false;
+  const f = state.floating;
+  const beforeSnap = cloneSnapshot();
+  const mapped = resolvePaletteMapping(
+    f.palette,
+    f.pixels,
+    state.palette,
+    f.x,
+    f.y,
+    f.width,
+    f.height,
+    state.width,
+    state.height
+  );
+  let changed = mapped.palette.length !== state.palette.length;
+  for (let sy = 0; sy < f.height; sy++) {
+    const cy = f.y + sy;
+    if (cy < 0 || cy >= state.height) continue;
+    const srcRow = sy * f.width;
+    const dstRow = cy * state.width;
+    for (let sx = 0; sx < f.width; sx++) {
+      const cx = f.x + sx;
+      if (cx < 0 || cx >= state.width) continue;
+      const srcIdx = f.pixels[srcRow + sx];
+      if (srcIdx === 0) continue;
+      const dstIdx = mapped.mapping.get(srcIdx);
+      if (state.pixels[dstRow + cx] !== dstIdx) {
+        state.pixels[dstRow + cx] = dstIdx;
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    state.palette = mapped.palette;
+    pushUndo(beforeSnap);
+    setDirty(true);
+  }
+  const x0 = Math.max(0, f.x);
+  const y0 = Math.max(0, f.y);
+  const x1 = Math.min(state.width, f.x + f.width);
+  const y1 = Math.min(state.height, f.y + f.height);
+  state.selection = (x1 > x0 && y1 > y0)
+    ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+    : null;
+  state.floating = null;
+  renderAll();
+  return changed;
+}
+
+function cancelFloating() {
+  if (!state.floating) return;
+  state.floating = null;
+  updateSelectionButtons();
+  renderEditorCanvas();
+  renderPreviewCanvas(el.preview1x, preview1xCtx, 1);
+  renderPreviewCanvas(el.preview2x, preview2xCtx, 2);
+  updateStatusBar();
+}
+
+function selectAll() {
+  if (state.floating) commitFloating();
+  state.selection = { x: 0, y: 0, w: state.width, h: state.height };
+  setTool("select");
+  updateSelectionButtons();
+  renderEditorCanvas();
+  updateStatusBar();
+}
+
 function setTool(tool) {
+  if (state.floating && tool !== "select") {
+    commitFloating();
+  }
   state.tool = tool;
   for (const btn of el.toolButtons) {
     btn.classList.toggle("active", btn.dataset.tool === tool);
   }
   updateStatusBar();
+  renderEditorCanvas();
+}
+
+function canvasPointRaw(evt) {
+  const rect = el.editorCanvas.getBoundingClientRect();
+  return {
+    x: Math.floor((evt.clientX - rect.left) / state.zoom),
+    y: Math.floor((evt.clientY - rect.top) / state.zoom),
+  };
 }
 
 function canvasPoint(evt) {
-  const rect = el.editorCanvas.getBoundingClientRect();
-  const x = Math.floor((evt.clientX - rect.left) / state.zoom);
-  const y = Math.floor((evt.clientY - rect.top) / state.zoom);
-  if (x < 0 || y < 0 || x >= state.width || y >= state.height) {
+  const pt = canvasPointRaw(evt);
+  if (pt.x < 0 || pt.y < 0 || pt.x >= state.width || pt.y >= state.height) {
     return null;
   }
-  return { x, y };
+  return pt;
 }
 
 function floodFill(startX, startY, targetIdx) {
@@ -1264,20 +1788,21 @@ function floodFill(startX, startY, targetIdx) {
 }
 
 function applyToolAt(x, y, forceErase) {
-  const pos = y * state.width + x;
-  if (forceErase || state.tool === "eraser") {
-    if (state.pixels[pos] !== 0) {
-      state.pixels[pos] = 0;
-      return true;
+  if (forceErase || state.tool === "eraser" || state.tool === "pencil") {
+    const target = (forceErase || state.tool === "eraser") ? 0 : state.selectedColor;
+    const offsets = getBrushOffsets(state.brushSize, state.brushShape);
+    let changed = false;
+    for (const [dx, dy] of offsets) {
+      const px = x + dx;
+      const py = y + dy;
+      if (px < 0 || py < 0 || px >= state.width || py >= state.height) continue;
+      const pos = py * state.width + px;
+      if (state.pixels[pos] !== target) {
+        state.pixels[pos] = target;
+        changed = true;
+      }
     }
-    return false;
-  }
-  if (state.tool === "pencil") {
-    if (state.pixels[pos] !== state.selectedColor) {
-      state.pixels[pos] = state.selectedColor;
-      return true;
-    }
-    return false;
+    return changed;
   }
   if (state.tool === "fill") {
     return floodFill(x, y, state.selectedColor);
@@ -1309,6 +1834,8 @@ function createNewSprite(w, h) {
   el.resizeH.value = String(height);
   state.undoStack.length = 0;
   state.redoStack.length = 0;
+  state.selection = null;
+  state.floating = null;
   setDirty(false);
   fitZoom();
   renderAll();
@@ -1330,6 +1857,8 @@ function loadBmpBuffer(buffer, name, handle) {
     el.resizeH.value = String(state.height);
     state.undoStack.length = 0;
     state.redoStack.length = 0;
+    state.selection = null;
+    state.floating = null;
     setDirty(false);
     fitZoom();
     renderAll();
@@ -1387,6 +1916,7 @@ async function saveToHandle(handle, bytes) {
 
 async function saveFile(saveAs) {
   clearError();
+  if (state.floating) commitFloating();
   let bytes;
   try {
     bytes = encodeBmp(state);
@@ -1487,7 +2017,29 @@ for (const btn of el.toolButtons) {
   btn.addEventListener("click", () => setTool(btn.dataset.tool));
 }
 
+el.brushSizeRange.addEventListener("input", () => setBrushSize(el.brushSizeRange.value));
+for (const btn of el.brushShapeButtons) {
+  btn.addEventListener("click", () => setBrushShape(btn.dataset.shape));
+}
+
+el.btnCopy.addEventListener("click", copySelection);
+el.btnCut.addEventListener("click", cutSelection);
+el.btnPaste.addEventListener("click", startPaste);
+el.btnDeselect.addEventListener("click", () => {
+  if (state.floating) {
+    cancelFloating();
+  } else if (state.selection) {
+    state.selection = null;
+    updateSelectionButtons();
+    renderEditorCanvas();
+    updateStatusBar();
+  }
+});
+el.btnStampFloating.addEventListener("click", commitFloating);
+el.btnCancelFloating.addEventListener("click", cancelFloating);
+
 el.btnFlipH.addEventListener("click", () => {
+  if (state.floating) commitFloating();
   pushUndo();
   const next = new Uint8Array(state.width * state.height);
   for (let y = 0; y < state.height; y++) {
@@ -1502,6 +2054,7 @@ el.btnFlipH.addEventListener("click", () => {
 });
 
 el.btnFlipV.addEventListener("click", () => {
+  if (state.floating) commitFloating();
   pushUndo();
   const next = new Uint8Array(state.width * state.height);
   for (let y = 0; y < state.height; y++) {
@@ -1515,6 +2068,7 @@ el.btnFlipV.addEventListener("click", () => {
 });
 
 el.btnClear.addEventListener("click", () => {
+  if (state.floating) commitFloating();
   if (!state.pixels.some((v) => v !== 0)) return;
   pushUndo();
   state.pixels.fill(0);
@@ -1523,6 +2077,7 @@ el.btnClear.addEventListener("click", () => {
 });
 
 el.btnResize.addEventListener("click", () => {
+  if (state.floating) commitFloating();
   const newW = Math.max(1, Math.min(64, Math.floor(Number(el.resizeW.value)) || state.width));
   const newH = Math.max(1, Math.min(32, Math.floor(Number(el.resizeH.value)) || state.height));
   if (newW === state.width && newH === state.height) {
@@ -1542,6 +2097,7 @@ el.btnResize.addEventListener("click", () => {
   state.width = newW;
   state.height = newH;
   state.pixels = next;
+  clipSelectionToCanvas();
   el.resizeW.value = String(newW);
   el.resizeH.value = String(newH);
   setDirty(true);
@@ -1604,6 +2160,7 @@ el.btnAddColor.addEventListener("click", () => {
 });
 
 el.btnRemoveColor.addEventListener("click", () => {
+  if (state.floating) commitFloating();
   const removeIdx = state.selectedColor;
   if (removeIdx === 0 || state.palette.length <= 2) return;
   pushUndo();
@@ -1622,6 +2179,7 @@ el.btnRemoveColor.addEventListener("click", () => {
 });
 
 function snapEntirePalette() {
+  if (state.floating) commitFloating();
   if (countNon4BitColors() === 0) return;
   pushUndo();
   for (let i = 1; i < state.palette.length; i++) {
@@ -1648,8 +2206,30 @@ el.editorCanvas.addEventListener("pointerdown", (evt) => {
   evt.preventDefault();
   el.editorCanvas.setPointerCapture(evt.pointerId);
 
+  if (state.floating) {
+    if (pointInFloating(pt.x, pt.y)) {
+      state.floating.isDragging = true;
+      state.floating.dragOffsetX = pt.x - state.floating.x;
+      state.floating.dragOffsetY = pt.y - state.floating.y;
+    } else {
+      commitFloating();
+    }
+    return;
+  }
+
   if (evt.altKey || state.tool === "eyedropper") {
     pickColorAt(pt.x, pt.y);
+    return;
+  }
+
+  if (state.tool === "select") {
+    if (evt.button === 2) return;
+    state.isSelecting = true;
+    state.selectAnchor = { x: pt.x, y: pt.y };
+    state.selection = { x: pt.x, y: pt.y, w: 1, h: 1 };
+    renderEditorCanvas();
+    updateSelectionButtons();
+    updateStatusBar();
     return;
   }
 
@@ -1666,7 +2246,34 @@ el.editorCanvas.addEventListener("pointerdown", (evt) => {
 });
 
 el.editorCanvas.addEventListener("pointermove", (evt) => {
-  const pt = canvasPoint(evt);
+  const raw = canvasPointRaw(evt);
+  const inBounds = raw.x >= 0 && raw.y >= 0 && raw.x < state.width && raw.y < state.height;
+  const pt = inBounds ? raw : null;
+
+  if (state.floating && state.floating.isDragging) {
+    state.hoverX = inBounds ? raw.x : -1;
+    state.hoverY = inBounds ? raw.y : -1;
+    state.floating.x = raw.x - state.floating.dragOffsetX;
+    state.floating.y = raw.y - state.floating.dragOffsetY;
+    renderEditorCanvas();
+    renderPreviewCanvas(el.preview1x, preview1xCtx, 1);
+    renderPreviewCanvas(el.preview2x, preview2xCtx, 2);
+    updateStatusBar();
+    return;
+  }
+
+  if (state.isSelecting && state.selectAnchor) {
+    const cx = Math.max(0, Math.min(state.width - 1, raw.x));
+    const cy = Math.max(0, Math.min(state.height - 1, raw.y));
+    state.hoverX = cx;
+    state.hoverY = cy;
+    state.selection = normalizeRect(state.selectAnchor.x, state.selectAnchor.y, cx, cy, state.width, state.height);
+    renderEditorCanvas();
+    updateSelectionButtons();
+    updateStatusBar();
+    return;
+  }
+
   if (!pt) {
     if (state.hoverX !== -1 || state.hoverY !== -1) {
       state.hoverX = -1;
@@ -1678,7 +2285,7 @@ el.editorCanvas.addEventListener("pointermove", (evt) => {
   }
   state.hoverX = pt.x;
   state.hoverY = pt.y;
-  if (state.isDrawing && state.tool !== "fill" && state.tool !== "eyedropper") {
+  if (state.isDrawing && state.tool !== "fill" && state.tool !== "eyedropper" && state.tool !== "select") {
     if (applyToolAt(pt.x, pt.y, state.drawEraseMode)) {
       state.strokeChanged = true;
       setDirty(true);
@@ -1691,6 +2298,13 @@ el.editorCanvas.addEventListener("pointermove", (evt) => {
 });
 
 function finishStroke() {
+  if (state.floating && state.floating.isDragging) {
+    state.floating.isDragging = false;
+  }
+  if (state.isSelecting) {
+    state.isSelecting = false;
+    state.selectAnchor = null;
+  }
   if (!state.isDrawing) return;
   state.isDrawing = false;
   if (state.strokeChanged && state.strokeSnapshot) {
@@ -1712,32 +2326,99 @@ el.editorCanvas.addEventListener("pointerleave", () => {
 /* Keyboard shortcuts */
 document.addEventListener("keydown", (evt) => {
   const tag = evt.target && evt.target.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.newDialog.open) return;
 
   const mod = evt.metaKey || evt.ctrlKey;
-  if (mod && evt.key.toLowerCase() === "s") {
+  const key = evt.key.toLowerCase();
+  if (mod && key === "s") {
     evt.preventDefault();
     saveFile(evt.shiftKey);
     return;
   }
-  if (mod && evt.key.toLowerCase() === "z") {
+  if (mod && key === "z") {
     evt.preventDefault();
     if (evt.shiftKey) redo();
     else undo();
     return;
   }
-  if (mod && evt.key.toLowerCase() === "y") {
+  if (mod && key === "y") {
     evt.preventDefault();
     redo();
     return;
   }
+  if (mod && key === "c") {
+    evt.preventDefault();
+    copySelection();
+    return;
+  }
+  if (mod && key === "x") {
+    evt.preventDefault();
+    cutSelection();
+    return;
+  }
+  if (mod && key === "v") {
+    evt.preventDefault();
+    startPaste();
+    return;
+  }
+  if (mod && key === "a") {
+    evt.preventDefault();
+    selectAll();
+    return;
+  }
   if (mod || evt.altKey) return;
 
-  switch (evt.key.toLowerCase()) {
+  if (evt.key === "[") {
+    setBrushSize(state.brushSize - 1);
+    return;
+  }
+  if (evt.key === "]") {
+    setBrushSize(state.brushSize + 1);
+    return;
+  }
+  if (evt.key === "Enter" && state.floating) {
+    evt.preventDefault();
+    commitFloating();
+    return;
+  }
+  if (evt.key === "Escape") {
+    if (state.floating) {
+      cancelFloating();
+    } else if (state.selection) {
+      state.selection = null;
+      updateSelectionButtons();
+      renderEditorCanvas();
+      updateStatusBar();
+    }
+    return;
+  }
+  if (evt.key === "Delete" || evt.key === "Backspace") {
+    if (state.floating || state.selection) {
+      evt.preventDefault();
+      clearSelectionPixels();
+    }
+    return;
+  }
+  if (state.floating && (evt.key === "ArrowUp" || evt.key === "ArrowDown" || evt.key === "ArrowLeft" || evt.key === "ArrowRight")) {
+    evt.preventDefault();
+    const step = evt.shiftKey ? 5 : 1;
+    if (evt.key === "ArrowUp") state.floating.y -= step;
+    else if (evt.key === "ArrowDown") state.floating.y += step;
+    else if (evt.key === "ArrowLeft") state.floating.x -= step;
+    else if (evt.key === "ArrowRight") state.floating.x += step;
+    renderEditorCanvas();
+    renderPreviewCanvas(el.preview1x, preview1xCtx, 1);
+    renderPreviewCanvas(el.preview2x, preview2xCtx, 2);
+    updateStatusBar();
+    return;
+  }
+
+  switch (key) {
     case "b": setTool("pencil"); break;
     case "e": setTool("eraser"); break;
     case "i": setTool("eyedropper"); break;
     case "g": setTool("fill"); break;
+    case "m": setTool("select"); break;
   }
 });
 

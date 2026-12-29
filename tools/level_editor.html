@@ -1,0 +1,2615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matrix Portal Level Editor</title>
+<style>
+  :root {
+    --bg: #111318;
+    --panel: #181b22;
+    --panel-alt: #1f232c;
+    --border: #2c313d;
+    --text: #e6e9ef;
+    --muted: #8f96a3;
+    --accent: #4c8bf5;
+    --accent-hover: #649bf8;
+    --danger: #e05d6f;
+    --warn: #e5b567;
+    --ok: #5ec27a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    overflow: hidden;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  button, input, select {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 9px;
+  }
+
+  button {
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  button:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: #252a36;
+  }
+
+  button:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  button.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  button.danger:hover:not(:disabled) {
+    border-color: var(--danger);
+    color: #ff9aa6;
+  }
+
+  button.active {
+    border-color: var(--accent);
+    background: rgba(76, 139, 245, 0.22);
+    color: #fff;
+  }
+
+  input:focus, select:focus, button:focus-visible {
+    outline: 2px solid rgba(76, 139, 245, 0.55);
+    outline-offset: 1px;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.06);
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 600;
+    font-size: 13px;
+    margin-right: 4px;
+  }
+
+  .brand-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 8px rgba(94, 194, 122, 0.7);
+  }
+
+  .sep {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    margin: 0 2px;
+  }
+
+  .filename-input {
+    width: 150px;
+    font-family: var(--mono);
+  }
+
+  .dirty-pill {
+    font-size: 11px;
+    color: var(--warn);
+    display: none;
+    white-space: nowrap;
+  }
+
+  .dirty-pill.visible {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .toolbar-spacer {
+    flex: 1;
+  }
+
+  /* Banners */
+  .banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 12px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .banner.error {
+    display: flex;
+    background: rgba(224, 93, 111, 0.16);
+    color: #ffb3bd;
+    border-bottom-color: rgba(224, 93, 111, 0.4);
+  }
+
+  .banner.warn {
+    display: flex;
+    background: rgba(229, 181, 103, 0.14);
+    color: #f4d397;
+    border-bottom-color: rgba(229, 181, 103, 0.35);
+  }
+
+  .banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  /* Main layout */
+  .workspace {
+    display: grid;
+    grid-template-columns: 270px 1fr 290px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .sidebar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .sidebar-right {
+    border-right: none;
+    border-left: 1px solid var(--border);
+  }
+
+  .section {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 0 0 8px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .tool-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .tool-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .tool-key {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+
+  .layer-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  .btn-row > button {
+    flex: 1;
+  }
+
+  .check-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .check-row input[type="checkbox"] {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+
+  .check-row span {
+    line-height: 1.3;
+  }
+
+  /* Sky picker */
+  .sky-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sky-row select {
+    flex: 1;
+    min-width: 0;
+  }
+  .sprite-card {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    text-align: left;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .hint-text {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.35;
+    margin-top: 6px;
+  }
+
+  /* Sprite Library */
+  .sprite-filter {
+    width: 100%;
+    margin-bottom: 8px;
+  }
+
+  .sprite-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    max-height: 310px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+
+  .sprite-card {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .sprite-card:hover {
+    border-color: var(--accent);
+  }
+
+  .sprite-card.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(76, 139, 245, 0.5);
+    background: rgba(76, 139, 245, 0.14);
+  }
+
+  .sprite-thumb-box {
+    height: 44px;
+    border-radius: 3px;
+    background:
+      repeating-conic-gradient(#1f2430 0% 25%, #151922 0% 50%) 0 0 / 10px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .sprite-thumb-box img {
+    max-width: 100%;
+    max-height: 100%;
+    image-rendering: pixelated;
+  }
+
+  .sprite-name {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sprite-meta {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .empty-state {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--panel-alt);
+    border: 1px dashed var(--border);
+    border-radius: 5px;
+    padding: 10px;
+    text-align: center;
+    line-height: 1.4;
+    grid-column: 1 / -1;
+  }
+
+  /* Center Canvas */
+  .canvas-area {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: #0d0f14;
+  }
+
+  .canvas-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .canvas-bar input[type="range"] {
+    width: 110px;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  .zoom-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 30px;
+    text-align: right;
+  }
+
+  .canvas-scroll {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .canvas-frame {
+    border: 1px solid var(--border);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    background: #000;
+    line-height: 0;
+    position: relative;
+  }
+
+  #levelCanvas {
+    display: block;
+    image-rendering: pixelated;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  #levelCanvas.select-mode {
+    cursor: default;
+  }
+
+  #levelCanvas.dragging {
+    cursor: grabbing;
+  }
+
+  /* Preview */
+  .preview-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .preview-box {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .preview-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .preview-canvas {
+    border: 1px solid var(--border);
+    background: #000;
+    image-rendering: pixelated;
+    display: block;
+  }
+
+  /* Inspector */
+  .inspector-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .field label {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .field input, .field select {
+    width: 100%;
+    font-family: var(--mono);
+  }
+
+  .inspector-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .inspector-name {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 5px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .badge.warn {
+    color: var(--warn);
+    border-color: rgba(229, 181, 103, 0.5);
+    background: rgba(229, 181, 103, 0.12);
+  }
+
+  /* Layer lists */
+  .layer-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 190px;
+    overflow-y: auto;
+  }
+
+  .layer-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .layer-item:hover {
+    border-color: #464e61;
+  }
+
+  .layer-item.selected {
+    border-color: var(--accent);
+    background: rgba(76, 139, 245, 0.18);
+  }
+
+  .layer-item.missing {
+    border-color: rgba(229, 181, 103, 0.55);
+  }
+
+  .layer-thumb {
+    width: 24px;
+    height: 24px;
+    border-radius: 3px;
+    background: repeating-conic-gradient(#1f2430 0% 25%, #151922 0% 50%) 0 0 / 8px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .layer-thumb img {
+    max-width: 100%;
+    max-height: 100%;
+    image-rendering: pixelated;
+  }
+
+  .layer-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .layer-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .layer-coords {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .layer-actions {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    padding: 2px 5px;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+
+  /* Status Bar */
+  .statusbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 12px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .statusbar strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  /* Drop overlay */
+  .drop-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(17, 19, 24, 0.85);
+    border: 3px dashed var(--accent);
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--accent-hover);
+    pointer-events: none;
+  }
+
+  .drop-overlay.active {
+    display: flex;
+  }
+
+  /* Dialog */
+  dialog {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    min-width: 300px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+
+  dialog::backdrop {
+    background: rgba(0, 0, 0, 0.6);
+  }
+
+  dialog h3 {
+    margin: 0 0 12px 0;
+    font-size: 14px;
+  }
+
+  .dialog-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .hidden-input {
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="brand">
+    <span class="brand-dot" aria-hidden="true"></span>
+    <span>Level Editor</span>
+  </div>
+  <div class="sep"></div>
+  <button id="btnNew" title="Create a new empty level">New</button>
+  <button id="btnOpen" title="Open a level JSON file">Open JSON</button>
+  <button id="btnSave" class="primary" title="Save level JSON (Cmd/Ctrl+S)">Save</button>
+  <button id="btnSaveAs" title="Save level JSON as a new file">Save As...</button>
+  <div class="sep"></div>
+  <button id="btnLoadFolder" title="Pick assets/sprites folder to load all BMPs">Load Sprites Folder</button>
+  <button id="btnImportBmps" title="Import one or more BMP sprite files">Import BMPs</button>
+  <div class="sep"></div>
+  <input id="filenameInput" class="filename-input" type="text" value="forest.json" aria-label="Level filename" title="Filename used when saving">
+  <span id="dirtyPill" class="dirty-pill">&#9679; Unsaved</span>
+  <div class="toolbar-spacer"></div>
+</div>
+
+<div id="errorBanner" class="banner" role="alert">
+  <span id="errorText"></span>
+  <div class="banner-actions">
+    <button id="btnDismissError">Dismiss</button>
+  </div>
+</div>
+
+<div id="warnBanner" class="banner" role="status">
+  <span id="warnText"></span>
+  <div class="banner-actions">
+    <button id="btnDismissWarn">Dismiss</button>
+  </div>
+</div>
+
+<div class="workspace">
+  <!-- Left Panel -->
+  <aside class="sidebar">
+    <div class="section">
+      <h2 class="section-title">Tools</h2>
+      <div class="tool-grid">
+        <button id="toolSelect" class="tool-btn active" data-tool="select"><span>Select / Move</span><span class="tool-key">V</span></button>
+        <button id="toolPlace" class="tool-btn" data-tool="place"><span>Place Sprite</span><span class="tool-key">P</span></button>
+        <button id="toolSpawn0" class="tool-btn" data-tool="spawn0"><span>P1 Spawn</span><span class="tool-key">1</span></button>
+        <button id="toolSpawn1" class="tool-btn" data-tool="spawn1"><span>P2 Spawn</span><span class="tool-key">2</span></button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title">Active Layer</h2>
+      <div class="layer-toggle">
+        <button id="layerBgBtn" data-layer="background">Background</button>
+        <button id="layerFgBtn" class="active" data-layer="foreground">Foreground</button>
+      </div>
+      <div class="check-list">
+        <label class="check-row"><input id="chkPickAny" type="checkbox" checked><span>Pick any layer</span></label>
+        <label class="check-row"><input id="chkCollision" type="checkbox"><span>Show collision (<code>solid_rects</code>)</span></label>
+        <label class="check-row"><input id="chkSpawns" type="checkbox" checked><span>Show player spawns</span></label>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title">History</h2>
+      <div class="btn-row">
+        <button id="btnUndo" disabled>Undo</button>
+        <button id="btnRedo" disabled>Redo</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title">Sky / Background</h2>
+      <div class="sky-row">
+        <select id="skySelect" aria-label="Sky sprite">
+          <option value="">(none)</option>
+        </select>
+        <canvas id="skyThumb" class="sky-thumb" width="64" height="32"></canvas>
+      </div>
+      <div class="hint-text">Sky draws opaque at <code>(0, 0)</code>. 64&times;32 BMPs appear first.</div>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title"><span>Sprites Library</span><span id="spriteCountBadge">0</span></h2>
+      <input id="spriteFilter" class="sprite-filter" type="text" placeholder="Filter sprites...">
+      <div id="spriteGrid" class="sprite-grid">
+        <div class="empty-state">Load <code>assets/sprites/</code> or drop <code>.bmp</code> files anywhere on this window.</div>
+      </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button id="btnQuickAddBg" disabled title="Stamp selected sprite centered on Background">+ BG</button>
+        <button id="btnQuickAddFg" disabled title="Stamp selected sprite centered on Foreground">+ FG</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Center Canvas -->
+  <main class="canvas-area">
+    <div class="canvas-bar">
+      <button id="btnZoomOut" title="Zoom out">-</button>
+      <input id="zoomRange" type="range" min="4" max="24" step="1" value="12" aria-label="Zoom level">
+      <button id="btnZoomIn" title="Zoom in">+</button>
+      <span id="zoomLabel" class="zoom-label">12&times;</span>
+      <button id="btnZoomFit" title="Fit 64x32 matrix in viewport">Fit</button>
+      <div class="sep"></div>
+      <label class="check-row"><input id="chkGrid" type="checkbox" checked><span>Grid</span></label>
+      <div class="sep"></div>
+      <span class="hint-text" style="margin:0;">Arrow keys nudge &middot; Shift+Arrow &times;5 &middot; Drop <code>.bmp</code> + <code>.json</code></span>
+    </div>
+    <div id="canvasScroll" class="canvas-scroll">
+      <div class="canvas-frame">
+        <canvas id="levelCanvas" width="768" height="384"></canvas>
+      </div>
+    </div>
+  </main>
+
+  <!-- Right Panel -->
+  <aside class="sidebar sidebar-right">
+    <div class="section">
+      <h2 class="section-title">LED Matrix Preview</h2>
+      <div class="preview-row">
+        <div class="preview-box">
+          <span class="preview-label">1&times; (64&times;32)</span>
+          <canvas id="preview1x" class="preview-canvas" width="64" height="32"></canvas>
+        </div>
+        <div class="preview-box">
+          <span class="preview-label">2&times; (128&times;64)</span>
+          <canvas id="preview2x" class="preview-canvas" width="128" height="64"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title">Inspector</h2>
+      <div id="inspectorBody">
+        <div class="hint-text" style="margin:0;">Select a sprite placement or player spawn to edit exact coordinates.</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title"><span>Foreground (Solid)</span><span id="fgCountBadge">0</span></h2>
+      <div id="fgList" class="layer-list"></div>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title"><span>Background (Pass-through)</span><span id="bgCountBadge">0</span></h2>
+      <div id="bgList" class="layer-list"></div>
+    </div>
+  </aside>
+</div>
+
+<div class="statusbar">
+  <span><strong>64&times;32</strong></span>
+  <span>Cursor: <strong id="statusCursor">-, -</strong></span>
+  <span>Tool: <strong id="statusTool">Select</strong></span>
+  <span>BG: <strong id="statusBg">0</strong></span>
+  <span>FG: <strong id="statusFg">0</strong></span>
+  <span>Solid rects: <strong id="statusSolid">0</strong></span>
+  <span>Sprites: <strong id="statusSprites">0</strong></span>
+  <span>Save: <strong id="statusSaveMode">Download</strong></span>
+</div>
+
+<div id="dropOverlay" class="drop-overlay">Drop .bmp sprites or .json level files</div>
+
+<dialog id="newDialog">
+  <h3>New Level</h3>
+  <div class="dialog-fields">
+    <div class="field">
+      <label for="newLevelName">Level name</label>
+      <input id="newLevelName" type="text" value="new_level">
+    </div>
+    <div class="field">
+      <label for="newLevelSky">Starting sky sprite</label>
+      <select id="newLevelSky">
+        <option value="">(none)</option>
+      </select>
+    </div>
+  </div>
+  <div class="dialog-actions">
+    <button id="btnCancelNew">Cancel</button>
+    <button id="btnConfirmNew" class="primary">Create</button>
+  </div>
+</dialog>
+
+<input id="hiddenJsonInput" class="hidden-input" type="file" accept=".json,application/json">
+<input id="hiddenBmpInput" class="hidden-input" type="file" multiple accept=".bmp,image/bmp">
+
+<script>
+"use strict";
+
+const MATRIX_WIDTH = 64;
+const MATRIX_HEIGHT = 32;
+const CUBE_SIZE = 3;
+const MAX_SPAWN_X = MATRIX_WIDTH - CUBE_SIZE;
+const MAX_SPAWN_Y = MATRIX_HEIGHT - CUBE_SIZE;
+const MAX_HISTORY = 50;
+const SPAWN_COLORS = [
+  { label: "P1 (Blue)", short: "1", dot: "#0000FF" },
+  { label: "P2 (Pink)", short: "2", dot: "#FF55AA" },
+];
+
+/* ---------- Pure BMP codec (copied from sprite_editor.html) ---------- */
+
+function rgbToHex(r, g, b) {
+  const clampByte = (v) => Math.max(0, Math.min(255, v | 0));
+  return "#" + [clampByte(r), clampByte(g), clampByte(b)]
+    .map((v) => v.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+}
+
+function parseBmp(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  if (bytes.length < 54 || bytes[0] !== 0x42 || bytes[1] !== 0x4d) {
+    throw new Error("Invalid BMP header (missing BM signature or file too small).");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const pixelOffset = view.getUint32(10, true);
+  const dibSize = view.getUint32(14, true);
+  if (dibSize < 40) {
+    throw new Error("Unsupported BMP DIB header size: " + dibSize);
+  }
+  const width = view.getInt32(18, true);
+  const height = view.getInt32(22, true);
+  const planes = view.getUint16(26, true);
+  const bitCount = view.getUint16(28, true);
+  const compression = view.getUint32(30, true);
+  const colorsUsed = view.getUint32(46, true);
+
+  if (width <= 0 || height === 0) {
+    throw new Error("Invalid BMP dimensions: " + width + "x" + height);
+  }
+  if (planes !== 1) {
+    throw new Error("Unsupported BMP plane count: " + planes);
+  }
+  if (bitCount !== 4 && bitCount !== 8) {
+    throw new Error("Unsupported BMP bit depth: " + bitCount + " (expected 4-bit or 8-bit indexed).");
+  }
+  if (compression !== 0) {
+    throw new Error("Unsupported BMP compression: " + compression + " (expected uncompressed BI_RGB).");
+  }
+
+  const maxColors = 1 << bitCount;
+  const numColors = colorsUsed > 0 ? colorsUsed : maxColors;
+  if (numColors < 1 || numColors > maxColors) {
+    throw new Error("Invalid BMP palette size: " + numColors);
+  }
+
+  const paletteOffset = 14 + dibSize;
+  if (paletteOffset + numColors * 4 > pixelOffset || pixelOffset > bytes.length) {
+    throw new Error("Truncated BMP palette or invalid pixel data offset.");
+  }
+
+  const palette = [];
+  for (let i = 0; i < numColors; i++) {
+    const entry = paletteOffset + i * 4;
+    const blue = bytes[entry];
+    const green = bytes[entry + 1];
+    const red = bytes[entry + 2];
+    palette.push(i === 0 ? "#000000" : rgbToHex(red, green, blue));
+  }
+
+  const topDown = height < 0;
+  const absHeight = topDown ? -height : height;
+  const rowStride = bitCount === 8
+    ? (width + 3) & ~3
+    : (((width + 1) >> 1) + 3) & ~3;
+
+  if (pixelOffset + rowStride * absHeight > bytes.length) {
+    throw new Error("Truncated BMP pixel data.");
+  }
+
+  const pixels = new Uint8Array(width * absHeight);
+  for (let fileRow = 0; fileRow < absHeight; fileRow++) {
+    const dstRow = topDown ? fileRow : (absHeight - 1 - fileRow);
+    const src = pixelOffset + fileRow * rowStride;
+    const dst = dstRow * width;
+    if (bitCount === 8) {
+      for (let col = 0; col < width; col++) {
+        const val = bytes[src + col];
+        if (val >= numColors) {
+          throw new Error("BMP pixel index " + val + " out of palette range (0.." + (numColors - 1) + ").");
+        }
+        pixels[dst + col] = val;
+      }
+    } else {
+      for (let col = 0; col < width; col++) {
+        const b = bytes[src + (col >> 1)];
+        const val = (col & 1) === 0 ? (b >> 4) : (b & 0x0f);
+        if (val >= numColors) {
+          throw new Error("BMP pixel index " + val + " out of palette range (0.." + (numColors - 1) + ").");
+        }
+        pixels[dst + col] = val;
+      }
+    }
+  }
+
+  return { width, height: absHeight, palette, pixels };
+}
+
+/* ---------- Exact mirror of sprites.py:solid_rects_from_pixels ---------- */
+
+function solidRectsFromPixels(pixels, width, height, offsetX = 0, offsetY = 0) {
+  const rects = [];
+  const active = new Map();
+
+  for (let rowIdx = 0; rowIdx < height; rowIdx++) {
+    const rowOffset = rowIdx * width;
+    const currentSpans = new Map();
+    let col = 0;
+    while (col < width) {
+      if (pixels[rowOffset + col] === 0) {
+        col += 1;
+        continue;
+      }
+      const start = col;
+      while (col < width && pixels[rowOffset + col] !== 0) {
+        col += 1;
+      }
+      const spanW = col - start;
+      const key = start + "," + spanW;
+      currentSpans.set(key, [start, spanW]);
+    }
+
+    for (const [key, entry] of Array.from(active.entries())) {
+      if (!currentSpans.has(key)) {
+        active.delete(key);
+        rects.push([offsetX + entry.start, offsetY + entry.yStart, entry.width, entry.height]);
+      }
+    }
+
+    for (const [key, span] of currentSpans.entries()) {
+      const existing = active.get(key);
+      if (existing) {
+        existing.height += 1;
+      } else {
+        active.set(key, { start: span[0], width: span[1], yStart: rowIdx, height: 1 });
+      }
+    }
+  }
+
+  for (const entry of active.values()) {
+    rects.push([offsetX + entry.start, offsetY + entry.yStart, entry.width, entry.height]);
+  }
+
+  return rects;
+}
+
+/* ---------- Level JSON validator & canonical serializer ---------- */
+
+function isValidBasename(name) {
+  return (
+    typeof name === "string" &&
+    name.length > 0 &&
+    !name.includes("/") &&
+    !name.includes("\\") &&
+    !name.includes("..")
+  );
+}
+
+function isStrictInt(value) {
+  return typeof value === "number" && Number.isInteger(value);
+}
+
+function parseLevelJson(text) {
+  const data = JSON.parse(text);
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Level JSON root must be an object.");
+  }
+  for (const field of ["name", "sky", "background", "foreground", "spawn_points"]) {
+    if (!(field in data)) {
+      throw new Error("Missing required level field: " + JSON.stringify(field));
+    }
+  }
+  if (typeof data.name !== "string" || !data.name) {
+    throw new Error("Level field 'name' must be a non-empty string.");
+  }
+  if (!isValidBasename(data.sky)) {
+    throw new Error("Invalid sky sprite name: " + JSON.stringify(data.sky));
+  }
+
+  const parseLayer = (raw, fieldName) => {
+    if (!Array.isArray(raw)) {
+      throw new Error("Level field '" + fieldName + "' must be an array.");
+    }
+    return raw.map((entry, idx) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        throw new Error(fieldName + "[" + idx + "] must be an object.");
+      }
+      if (!("sprite" in entry) || !("x" in entry) || !("y" in entry)) {
+        throw new Error(fieldName + "[" + idx + "] must contain sprite, x, and y.");
+      }
+      if (!isValidBasename(entry.sprite)) {
+        throw new Error("Invalid sprite name in " + fieldName + "[" + idx + "]: " + JSON.stringify(entry.sprite));
+      }
+      if (!isStrictInt(entry.x) || !isStrictInt(entry.y)) {
+        throw new Error("Coordinates in " + fieldName + "[" + idx + "] must be integers.");
+      }
+      return { sprite: entry.sprite, x: entry.x, y: entry.y };
+    });
+  };
+
+  if (!Array.isArray(data.spawn_points) || data.spawn_points.length < 2) {
+    throw new Error("Level field 'spawn_points' must contain at least 2 [x, y] pairs.");
+  }
+  const spawnPoints = data.spawn_points.map((pair, idx) => {
+    if (!Array.isArray(pair) || pair.length !== 2 || !isStrictInt(pair[0]) || !isStrictInt(pair[1])) {
+      throw new Error("spawn_points[" + idx + "] must be an [x, y] integer pair.");
+    }
+    return [pair[0], pair[1]];
+  });
+
+  return {
+    name: data.name,
+    sky: data.sky,
+    background: parseLayer(data.background, "background"),
+    foreground: parseLayer(data.foreground, "foreground"),
+    spawn_points: spawnPoints,
+  };
+}
+
+function formatPlacementArray(arr) {
+  if (arr.length === 0) return "[]";
+  const lines = arr.map(
+    (p) => `    { "sprite": ${JSON.stringify(p.sprite)}, "x": ${p.x}, "y": ${p.y} }`
+  );
+  return "[\n" + lines.join(",\n") + "\n  ]";
+}
+
+function formatSpawnArray(spawns) {
+  const lines = spawns.map((pair) => `    [${pair[0]}, ${pair[1]}]`);
+  return "[\n" + lines.join(",\n") + "\n  ]";
+}
+
+function serializeLevelJson(level) {
+  return [
+    "{",
+    `  "name": ${JSON.stringify(level.name)},`,
+    `  "sky": ${JSON.stringify(level.sky)},`,
+    `  "background": ${formatPlacementArray(level.background)},`,
+    `  "foreground": ${formatPlacementArray(level.foreground)},`,
+    `  "spawn_points": ${formatSpawnArray(level.spawn_points)}`,
+    "}",
+    "",
+  ].join("\n");
+}
+
+/* ---------- Helper utilities ---------- */
+
+function cloneLevel(level) {
+  return {
+    name: level.name,
+    sky: level.sky,
+    background: level.background.map((p) => ({ sprite: p.sprite, x: p.x, y: p.y })),
+    foreground: level.foreground.map((p) => ({ sprite: p.sprite, x: p.x, y: p.y })),
+    spawn_points: level.spawn_points.map((pt) => [pt[0], pt[1]]),
+  };
+}
+
+function clamp(val, minVal, maxVal) {
+  return Math.max(minVal, Math.min(maxVal, val));
+}
+
+function isAppleDouble(name) {
+  return name.startsWith("._");
+}
+
+function hexToRgba(hex) {
+  const clean = hex.startsWith("#") ? hex.slice(1) : hex;
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+    255,
+  ];
+}
+
+function buildSpriteRecord(name, parsed) {
+  const { width, height, palette, pixels } = parsed;
+  const rgbaPalette = palette.map((hex, idx) => (idx === 0 ? [0, 0, 0, 0] : hexToRgba(hex)));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(width, height);
+  const data = img.data;
+  for (let i = 0; i < pixels.length; i++) {
+    const c = rgbaPalette[pixels[i]] || [0, 0, 0, 0];
+    const o = i * 4;
+    data[o] = c[0];
+    data[o + 1] = c[1];
+    data[o + 2] = c[2];
+    data[o + 3] = c[3];
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const opaqueCanvas = document.createElement("canvas");
+  opaqueCanvas.width = width;
+  opaqueCanvas.height = height;
+  const octx = opaqueCanvas.getContext("2d");
+  octx.fillStyle = "#000000";
+  octx.fillRect(0, 0, width, height);
+  octx.drawImage(canvas, 0, 0);
+
+  const dataUrl = canvas.toDataURL("image/png");
+  return { name, width, height, palette, pixels, canvas, opaqueCanvas, dataUrl };
+}
+
+/* ---------- Application state ---------- */
+
+const hasFilePicker = typeof window.showOpenFilePicker === "function";
+const hasSavePicker = typeof window.showSaveFilePicker === "function";
+const hasDirPicker = typeof window.showDirectoryPicker === "function";
+
+const state = {
+  sprites: new Map(),
+  knownSizes: new Map(),
+  level: {
+    name: "new_level",
+    sky: "",
+    background: [],
+    foreground: [],
+    spawn_points: [[10, 28], [27, 28]],
+  },
+  fileHandle: null,
+  filename: "new_level.json",
+  dirty: false,
+  tool: "select",
+  activeLayer: "foreground",
+  activeBrushSprite: "",
+  selection: null,
+  zoom: 12,
+  showGrid: true,
+  showCollision: false,
+  showSpawns: true,
+  pickAnyLayer: true,
+  hoverPixel: null,
+  drag: null,
+  undoStack: [],
+  redoStack: [],
+  errorMsg: "",
+  warnDismissed: false,
+  lastComputedWarn: "",
+  extraWarnMsg: "",
+  spriteFilter: "",
+};
+
+/* ---------- DOM references ---------- */
+
+const el = {
+  btnNew: document.getElementById("btnNew"),
+  btnOpen: document.getElementById("btnOpen"),
+  btnSave: document.getElementById("btnSave"),
+  btnSaveAs: document.getElementById("btnSaveAs"),
+  btnLoadFolder: document.getElementById("btnLoadFolder"),
+  btnImportBmps: document.getElementById("btnImportBmps"),
+  filenameInput: document.getElementById("filenameInput"),
+  dirtyPill: document.getElementById("dirtyPill"),
+  errorBanner: document.getElementById("errorBanner"),
+  errorText: document.getElementById("errorText"),
+  btnDismissError: document.getElementById("btnDismissError"),
+  warnBanner: document.getElementById("warnBanner"),
+  warnText: document.getElementById("warnText"),
+  btnDismissWarn: document.getElementById("btnDismissWarn"),
+  toolSelect: document.getElementById("toolSelect"),
+  toolPlace: document.getElementById("toolPlace"),
+  toolSpawn0: document.getElementById("toolSpawn0"),
+  toolSpawn1: document.getElementById("toolSpawn1"),
+  layerBgBtn: document.getElementById("layerBgBtn"),
+  layerFgBtn: document.getElementById("layerFgBtn"),
+  chkPickAny: document.getElementById("chkPickAny"),
+  chkCollision: document.getElementById("chkCollision"),
+  chkSpawns: document.getElementById("chkSpawns"),
+  btnUndo: document.getElementById("btnUndo"),
+  btnRedo: document.getElementById("btnRedo"),
+  skySelect: document.getElementById("skySelect"),
+  skyThumb: document.getElementById("skyThumb"),
+  spriteCountBadge: document.getElementById("spriteCountBadge"),
+  spriteFilter: document.getElementById("spriteFilter"),
+  spriteGrid: document.getElementById("spriteGrid"),
+  btnQuickAddBg: document.getElementById("btnQuickAddBg"),
+  btnQuickAddFg: document.getElementById("btnQuickAddFg"),
+  btnZoomOut: document.getElementById("btnZoomOut"),
+  zoomRange: document.getElementById("zoomRange"),
+  btnZoomIn: document.getElementById("btnZoomIn"),
+  zoomLabel: document.getElementById("zoomLabel"),
+  btnZoomFit: document.getElementById("btnZoomFit"),
+  chkGrid: document.getElementById("chkGrid"),
+  canvasScroll: document.getElementById("canvasScroll"),
+  levelCanvas: document.getElementById("levelCanvas"),
+  preview1x: document.getElementById("preview1x"),
+  preview2x: document.getElementById("preview2x"),
+  inspectorBody: document.getElementById("inspectorBody"),
+  fgCountBadge: document.getElementById("fgCountBadge"),
+  fgList: document.getElementById("fgList"),
+  bgCountBadge: document.getElementById("bgCountBadge"),
+  bgList: document.getElementById("bgList"),
+  statusCursor: document.getElementById("statusCursor"),
+  statusTool: document.getElementById("statusTool"),
+  statusBg: document.getElementById("statusBg"),
+  statusFg: document.getElementById("statusFg"),
+  statusSolid: document.getElementById("statusSolid"),
+  statusSprites: document.getElementById("statusSprites"),
+  statusSaveMode: document.getElementById("statusSaveMode"),
+  dropOverlay: document.getElementById("dropOverlay"),
+  newDialog: document.getElementById("newDialog"),
+  newLevelName: document.getElementById("newLevelName"),
+  newLevelSky: document.getElementById("newLevelSky"),
+  btnCancelNew: document.getElementById("btnCancelNew"),
+  btnConfirmNew: document.getElementById("btnConfirmNew"),
+  hiddenJsonInput: document.getElementById("hiddenJsonInput"),
+  hiddenBmpInput: document.getElementById("hiddenBmpInput"),
+};
+
+el.statusSaveMode.textContent = hasSavePicker ? "Picker" : "Download";
+if (!hasDirPicker) {
+  el.btnLoadFolder.disabled = true;
+  el.btnLoadFolder.title = "Directory picker unavailable in this browser; use Import BMPs instead";
+}
+
+/* ---------- Banners ---------- */
+
+function showError(msg) {
+  state.errorMsg = msg;
+  el.errorText.textContent = msg;
+  el.errorBanner.className = "banner error";
+}
+
+function clearError() {
+  state.errorMsg = "";
+  el.errorText.textContent = "";
+  el.errorBanner.className = "banner";
+}
+
+function getWarningMessage() {
+  const parts = [];
+  if (state.extraWarnMsg) parts.push(state.extraWarnMsg);
+  const missing = new Set();
+  if (state.level.sky && !state.sprites.has(state.level.sky)) {
+    missing.add(state.level.sky);
+  }
+  for (const p of state.level.background) {
+    if (!state.sprites.has(p.sprite)) missing.add(p.sprite);
+  }
+  for (const p of state.level.foreground) {
+    if (!state.sprites.has(p.sprite)) missing.add(p.sprite);
+  }
+  if (missing.size > 0) {
+    parts.push("Missing BMP sprites not loaded: " + Array.from(missing).sort().join(", "));
+  }
+  if (state.level.sky && state.sprites.has(state.level.sky)) {
+    const sky = state.sprites.get(state.level.sky);
+    if (sky.width !== MATRIX_WIDTH || sky.height !== MATRIX_HEIGHT) {
+      parts.push(`Sky sprite '${sky.name}' is ${sky.width}×${sky.height}; expected ${MATRIX_WIDTH}×${MATRIX_HEIGHT}.`);
+    }
+  }
+  return parts.join(" | ");
+}
+
+function syncWarnings() {
+  const msg = getWarningMessage();
+  if (msg !== state.lastComputedWarn) {
+    state.warnDismissed = false;
+    state.lastComputedWarn = msg;
+  }
+  if (msg && !state.warnDismissed) {
+    el.warnText.textContent = msg;
+    el.warnBanner.className = "banner warn";
+  } else {
+    el.warnText.textContent = "";
+    el.warnBanner.className = "banner";
+  }
+}
+
+/* ---------- History & Dirty state ---------- */
+
+function pushUndoSnapshot(snapshot) {
+  state.undoStack.push(snapshot);
+  if (state.undoStack.length > MAX_HISTORY) {
+    state.undoStack.shift();
+  }
+  state.redoStack.length = 0;
+}
+
+function recordChange(mutator) {
+  const before = cloneLevel(state.level);
+  mutator();
+  pushUndoSnapshot(before);
+  state.dirty = true;
+  renderAll();
+}
+
+function undo() {
+  if (state.undoStack.length === 0) return;
+  state.redoStack.push(cloneLevel(state.level));
+  state.level = state.undoStack.pop();
+  state.selection = clampSelection(state.selection);
+  state.dirty = true;
+  renderAll();
+}
+
+function redo() {
+  if (state.redoStack.length === 0) return;
+  state.undoStack.push(cloneLevel(state.level));
+  state.level = state.redoStack.pop();
+  state.selection = clampSelection(state.selection);
+  state.dirty = true;
+  renderAll();
+}
+
+function clampSelection(sel) {
+  if (!sel) return null;
+  if (sel.kind === "spawn") {
+    return sel.index >= 0 && sel.index < state.level.spawn_points.length ? sel : null;
+  }
+  const arr = state.level[sel.layer];
+  if (!arr || sel.index < 0 || sel.index >= arr.length) return null;
+  return sel;
+}
+
+/* ---------- Geometry & Hit Testing ---------- */
+
+function getPlacementSize(spriteName) {
+  const rec = state.sprites.get(spriteName);
+  if (rec) return { width: rec.width, height: rec.height, missing: false };
+  const known = state.knownSizes.get(spriteName);
+  if (known) return { width: known.width, height: known.height, missing: true };
+  return { width: 8, height: 8, missing: true };
+}
+
+function computeAllSolidRects() {
+  const rects = [];
+  for (const p of state.level.foreground) {
+    const rec = state.sprites.get(p.sprite);
+    if (!rec) continue;
+    const spriteRects = solidRectsFromPixels(rec.pixels, rec.width, rec.height, p.x, p.y);
+    for (const r of spriteRects) rects.push(r);
+  }
+  return rects;
+}
+
+function hitTestCanvas(px, py) {
+  if (state.showSpawns) {
+    for (let i = state.level.spawn_points.length - 1; i >= 0; i--) {
+      const [sx, sy] = state.level.spawn_points[i];
+      if (px >= sx && px < sx + CUBE_SIZE && py >= sy && py < sy + CUBE_SIZE) {
+        return { kind: "spawn", index: i };
+      }
+    }
+  }
+
+  const layersToCheck = state.pickAnyLayer
+    ? ["foreground", "background"]
+    : [state.activeLayer];
+
+  for (const layer of layersToCheck) {
+    const arr = state.level[layer];
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const p = arr[i];
+      const { width, height, missing } = getPlacementSize(p.sprite);
+      if (px < p.x || px >= p.x + width || py < p.y || py >= p.y + height) continue;
+      if (!missing) {
+        const rec = state.sprites.get(p.sprite);
+        const lx = px - p.x;
+        const ly = py - p.y;
+        if (rec.pixels[ly * rec.width + lx] === 0) continue;
+      }
+      return { kind: "placement", layer, index: i };
+    }
+  }
+
+  return null;
+}
+
+function eventToPixel(evt) {
+  const rect = el.levelCanvas.getBoundingClientRect();
+  const x = Math.floor((evt.clientX - rect.left) / state.zoom);
+  const y = Math.floor((evt.clientY - rect.top) / state.zoom);
+  return { x, y };
+}
+
+/* ---------- Rendering ---------- */
+
+function drawCheckerRect(ctx, x, y, w, h, cell) {
+  for (let cy = 0; cy < h; cy += cell) {
+    for (let cx = 0; cx < w; cx += cell) {
+      ctx.fillStyle = (((cx / cell) + (cy / cell)) & 1) === 0 ? "#1f2430" : "#151922";
+      ctx.fillRect(x + cx, y + cy, Math.min(cell, w - cx), Math.min(cell, h - cy));
+    }
+  }
+}
+
+function drawComposedScene(ctx, scale, options) {
+  const includeOverlays = options.overlays;
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, MATRIX_WIDTH * scale, MATRIX_HEIGHT * scale);
+
+  // 1. Sky / base
+  const skyRec = state.level.sky ? state.sprites.get(state.level.sky) : null;
+  if (skyRec) {
+    ctx.drawImage(skyRec.opaqueCanvas, 0, 0, skyRec.width * scale, skyRec.height * scale);
+  } else {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, MATRIX_WIDTH * scale, MATRIX_HEIGHT * scale);
+    if (includeOverlays && state.level.sky) {
+      drawCheckerRect(ctx, 0, 0, MATRIX_WIDTH * scale, MATRIX_HEIGHT * scale, Math.max(2, scale));
+    }
+  }
+
+  // 2. Background & Foreground placements in array order
+  const drawLayer = (layerName) => {
+    const arr = state.level[layerName];
+    for (const p of arr) {
+      const rec = state.sprites.get(p.sprite);
+      if (rec) {
+        ctx.drawImage(rec.canvas, p.x * scale, p.y * scale, rec.width * scale, rec.height * scale);
+      } else if (includeOverlays) {
+        const size = getPlacementSize(p.sprite);
+        const rx = p.x * scale;
+        const ry = p.y * scale;
+        const rw = size.width * scale;
+        const rh = size.height * scale;
+        ctx.save();
+        ctx.fillStyle = "rgba(229, 181, 103, 0.22)";
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeStyle = "#E5B567";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+        ctx.setLineDash([]);
+        if (scale >= 6) {
+          ctx.fillStyle = "#f4d397";
+          ctx.font = "10px ui-monospace, monospace";
+          const label = p.sprite.replace(/\.bmp$/i, "").slice(0, 12);
+          ctx.fillText(label, rx + 3, ry + 11);
+        }
+        ctx.restore();
+      }
+    }
+  };
+
+  drawLayer("background");
+  drawLayer("foreground");
+
+  // 3. Collision overlay
+  if (includeOverlays && state.showCollision) {
+    const rects = computeAllSolidRects();
+    ctx.save();
+    for (const [rx, ry, rw, rh] of rects) {
+      ctx.fillStyle = "rgba(224, 93, 111, 0.30)";
+      ctx.fillRect(rx * scale, ry * scale, rw * scale, rh * scale);
+      ctx.strokeStyle = "#E05D6F";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx * scale + 0.5, ry * scale + 0.5, rw * scale - 1, rh * scale - 1);
+    }
+    ctx.restore();
+  }
+
+  // 4. Player spawns (3x3 white cube + player dot)
+  if (!includeOverlays || state.showSpawns) {
+    for (let i = 0; i < state.level.spawn_points.length; i++) {
+      const [sx, sy] = state.level.spawn_points[i];
+      const info = SPAWN_COLORS[i] || { label: "P" + (i + 1), short: String(i + 1), dot: "#00FF00" };
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(sx * scale, sy * scale, CUBE_SIZE * scale, CUBE_SIZE * scale);
+      ctx.fillStyle = info.dot;
+      ctx.fillRect((sx + 1) * scale, (sy + 1) * scale, scale, scale);
+      if (includeOverlays && scale >= 8) {
+        const selected = state.selection && state.selection.kind === "spawn" && state.selection.index === i;
+        if (selected || (state.hoverPixel && state.hoverPixel.x >= sx && state.hoverPixel.x < sx + CUBE_SIZE && state.hoverPixel.y >= sy && state.hoverPixel.y < sy + CUBE_SIZE)) {
+          ctx.save();
+          ctx.fillStyle = "rgba(17, 19, 24, 0.85)";
+          ctx.fillRect(sx * scale, Math.max(0, sy * scale - 14), 18, 13);
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 10px ui-monospace, monospace";
+          ctx.fillText("P" + info.short, sx * scale + 3, Math.max(10, sy * scale - 4));
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  if (!includeOverlays) return;
+
+  // 5. Pixel grid
+  if (state.showGrid && scale >= 4) {
+    ctx.save();
+    for (let x = 1; x < MATRIX_WIDTH; x++) {
+      ctx.fillStyle = (scale >= 8 && x % 8 === 0) ? "rgba(255,255,255,0.20)" : "rgba(255,255,255,0.07)";
+      ctx.fillRect(x * scale, 0, 1, MATRIX_HEIGHT * scale);
+    }
+    for (let y = 1; y < MATRIX_HEIGHT; y++) {
+      ctx.fillStyle = (scale >= 8 && y % 8 === 0) ? "rgba(255,255,255,0.20)" : "rgba(255,255,255,0.07)";
+      ctx.fillRect(0, y * scale, MATRIX_WIDTH * scale, 1);
+    }
+    ctx.restore();
+  }
+
+  // 6. Ghost preview
+  if (state.hoverPixel) {
+    const { x, y } = state.hoverPixel;
+    if (state.tool === "place" && state.activeBrushSprite && state.sprites.has(state.activeBrushSprite)) {
+      const rec = state.sprites.get(state.activeBrushSprite);
+      ctx.save();
+      ctx.globalAlpha = 0.6;
+      ctx.drawImage(rec.canvas, x * scale, y * scale, rec.width * scale, rec.height * scale);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#4C8BF5";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x * scale + 0.5, y * scale + 0.5, rec.width * scale - 1, rec.height * scale - 1);
+      ctx.restore();
+    } else if (state.tool === "spawn0" || state.tool === "spawn1") {
+      const idx = state.tool === "spawn0" ? 0 : 1;
+      const sx = clamp(x, 0, MAX_SPAWN_X);
+      const sy = clamp(y, 0, MAX_SPAWN_Y);
+      ctx.save();
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(sx * scale, sy * scale, CUBE_SIZE * scale, CUBE_SIZE * scale);
+      ctx.fillStyle = SPAWN_COLORS[idx].dot;
+      ctx.fillRect((sx + 1) * scale, (sy + 1) * scale, scale, scale);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#4C8BF5";
+      ctx.strokeRect(sx * scale + 0.5, sy * scale + 0.5, CUBE_SIZE * scale - 1, CUBE_SIZE * scale - 1);
+      ctx.restore();
+    }
+  }
+
+  // 7. Selection outline
+  if (state.selection) {
+    ctx.save();
+    ctx.strokeStyle = "#4C8BF5";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 3]);
+    if (state.selection.kind === "spawn") {
+      const [sx, sy] = state.level.spawn_points[state.selection.index];
+      ctx.strokeRect(sx * scale + 1, sy * scale + 1, CUBE_SIZE * scale - 2, CUBE_SIZE * scale - 2);
+    } else {
+      const p = state.level[state.selection.layer][state.selection.index];
+      if (p) {
+        const size = getPlacementSize(p.sprite);
+        ctx.strokeRect(p.x * scale + 1, p.y * scale + 1, size.width * scale - 2, size.height * scale - 2);
+      }
+    }
+    ctx.restore();
+  }
+}
+
+function renderCanvases() {
+  const z = state.zoom;
+  if (el.levelCanvas.width !== MATRIX_WIDTH * z || el.levelCanvas.height !== MATRIX_HEIGHT * z) {
+    el.levelCanvas.width = MATRIX_WIDTH * z;
+    el.levelCanvas.height = MATRIX_HEIGHT * z;
+  }
+  drawComposedScene(el.levelCanvas.getContext("2d"), z, { overlays: true });
+  drawComposedScene(el.preview1x.getContext("2d"), 1, { overlays: false });
+  drawComposedScene(el.preview2x.getContext("2d"), 2, { overlays: false });
+
+  const sctx = el.skyThumb.getContext("2d");
+  sctx.imageSmoothingEnabled = false;
+  sctx.fillStyle = "#000";
+  sctx.fillRect(0, 0, MATRIX_WIDTH, MATRIX_HEIGHT);
+  const skyRec = state.level.sky ? state.sprites.get(state.level.sky) : null;
+  if (skyRec) {
+    sctx.drawImage(skyRec.opaqueCanvas, 0, 0, MATRIX_WIDTH, MATRIX_HEIGHT);
+  }
+}
+
+function renderSkyOptions() {
+  const populateSelect = (selectEl, selectedValue) => {
+    selectEl.innerHTML = "";
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "";
+    noneOpt.textContent = "(none)";
+    selectEl.appendChild(noneOpt);
+
+    const exact = [];
+    const other = [];
+    for (const rec of state.sprites.values()) {
+      if (rec.width === MATRIX_WIDTH && rec.height === MATRIX_HEIGHT) exact.push(rec);
+      else other.push(rec);
+    }
+    exact.sort((a, b) => a.name.localeCompare(b.name));
+    other.sort((a, b) => a.name.localeCompare(b.name));
+
+    for (const rec of exact) {
+      const opt = document.createElement("option");
+      opt.value = rec.name;
+      opt.textContent = `${rec.name} (64×32)`;
+      selectEl.appendChild(opt);
+    }
+
+    if (other.length > 0) {
+      const group = document.createElement("optgroup");
+      group.label = "Other dimensions";
+      for (const rec of other) {
+        const opt = document.createElement("option");
+        opt.value = rec.name;
+        opt.textContent = `${rec.name} (${rec.width}×${rec.height})`;
+        group.appendChild(opt);
+      }
+      selectEl.appendChild(group);
+    }
+
+    if (selectedValue && !state.sprites.has(selectedValue)) {
+      const missingOpt = document.createElement("option");
+      missingOpt.value = selectedValue;
+      missingOpt.textContent = `${selectedValue} (missing)`;
+      selectEl.appendChild(missingOpt);
+    }
+
+    selectEl.value = selectedValue || "";
+  };
+
+  populateSelect(el.skySelect, state.level.sky);
+  populateSelect(el.newLevelSky, state.level.sky || (Array.from(state.sprites.values()).find((r) => r.width === 64 && r.height === 32)?.name || ""));
+}
+
+function renderSpriteLibrary() {
+  el.spriteCountBadge.textContent = String(state.sprites.size);
+  const filter = state.spriteFilter.trim().toLowerCase();
+  const list = Array.from(state.sprites.values())
+    .filter((rec) => !filter || rec.name.toLowerCase().includes(filter))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  el.spriteGrid.innerHTML = "";
+  if (list.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = state.sprites.size === 0
+      ? "Load assets/sprites/ or drop .bmp files anywhere on this window."
+      : "No sprites match filter.";
+    el.spriteGrid.appendChild(empty);
+  } else {
+    for (const rec of list) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "sprite-card" + (state.activeBrushSprite === rec.name ? " active" : "");
+      card.title = `${rec.name} (${rec.width}×${rec.height}) — click to place`;
+      card.innerHTML = `
+        <div class="sprite-thumb-box"><img src="${rec.dataUrl}" alt=""></div>
+        <div class="sprite-name"></div>
+        <div class="sprite-meta">${rec.width}&times;${rec.height}</div>
+      `;
+      card.querySelector(".sprite-name").textContent = rec.name;
+      card.addEventListener("click", () => {
+        state.activeBrushSprite = rec.name;
+        setTool("place");
+        renderSpriteLibrary();
+      });
+      el.spriteGrid.appendChild(card);
+    }
+  }
+
+  const hasBrush = Boolean(state.activeBrushSprite && state.sprites.has(state.activeBrushSprite));
+  el.btnQuickAddBg.disabled = !hasBrush;
+  el.btnQuickAddFg.disabled = !hasBrush;
+}
+
+function renderLayerList(layerName, containerEl, badgeEl) {
+  const arr = state.level[layerName];
+  badgeEl.textContent = String(arr.length);
+  containerEl.innerHTML = "";
+
+  if (arr.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "hint-text";
+    empty.style.margin = "0";
+    empty.textContent = "No placements.";
+    containerEl.appendChild(empty);
+    return;
+  }
+
+  // Front-most drawn item (highest index) appears at top of list.
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const p = arr[i];
+    const rec = state.sprites.get(p.sprite);
+    const isSel = state.selection && state.selection.kind === "placement" && state.selection.layer === layerName && state.selection.index === i;
+    const row = document.createElement("div");
+    row.className = "layer-item" + (isSel ? " selected" : "") + (!rec ? " missing" : "");
+
+    const thumb = document.createElement("div");
+    thumb.className = "layer-thumb";
+    if (rec) {
+      const img = document.createElement("img");
+      img.src = rec.dataUrl;
+      img.alt = "";
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = "?";
+    }
+
+    const info = document.createElement("div");
+    info.className = "layer-info";
+    const title = document.createElement("div");
+    title.className = "layer-title";
+    title.textContent = p.sprite;
+    const coords = document.createElement("div");
+    coords.className = "layer-coords";
+    coords.textContent = rec ? `(${p.x}, ${p.y}) · ${rec.width}×${rec.height}` : `(${p.x}, ${p.y}) · missing`;
+    info.appendChild(title);
+    info.appendChild(coords);
+
+    const actions = document.createElement("div");
+    actions.className = "layer-actions";
+
+    const mkBtn = (label, titleText, disabled, onClick, extraCls) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "icon-btn" + (extraCls ? " " + extraCls : "");
+      b.textContent = label;
+      b.title = titleText;
+      b.disabled = disabled;
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onClick();
+      });
+      return b;
+    };
+
+    actions.appendChild(mkBtn("▲", "Move toward front", i === arr.length - 1, () => moveZOrder(layerName, i, i + 1)));
+    actions.appendChild(mkBtn("▼", "Move toward back", i === 0, () => moveZOrder(layerName, i, i - 1)));
+    actions.appendChild(mkBtn(layerName === "foreground" ? "BG" : "FG", "Move to other layer", false, () => movePlacementLayer(layerName, i)));
+    actions.appendChild(mkBtn("×", "Delete placement", false, () => deletePlacement(layerName, i), "danger"));
+
+    row.appendChild(thumb);
+    row.appendChild(info);
+    row.appendChild(actions);
+    row.addEventListener("click", () => {
+      state.selection = { kind: "placement", layer: layerName, index: i };
+      state.activeLayer = layerName;
+      renderAll();
+    });
+    containerEl.appendChild(row);
+  }
+}
+
+function renderInspector() {
+  const body = el.inspectorBody;
+  body.innerHTML = "";
+  const sel = state.selection;
+  if (!sel) {
+    const hint = document.createElement("div");
+    hint.className = "hint-text";
+    hint.style.margin = "0";
+    hint.textContent = "Select a sprite placement or player spawn to edit exact coordinates.";
+    body.appendChild(hint);
+    return;
+  }
+
+  if (sel.kind === "spawn") {
+    const info = SPAWN_COLORS[sel.index] || { label: "Player " + (sel.index + 1) };
+    const [sx, sy] = state.level.spawn_points[sel.index];
+    body.innerHTML = `
+      <div class="inspector-head">
+        <span class="inspector-name">${info.label}</span>
+        <span class="badge">3&times;3</span>
+      </div>
+      <div class="inspector-grid">
+        <div class="field"><label for="inspX">X (0..${MAX_SPAWN_X})</label><input id="inspX" type="number" step="1" min="0" max="${MAX_SPAWN_X}" value="${sx}"></div>
+        <div class="field"><label for="inspY">Y (0..${MAX_SPAWN_Y})</label><input id="inspY" type="number" step="1" min="0" max="${MAX_SPAWN_Y}" value="${sy}"></div>
+      </div>
+    `;
+    const ix = body.querySelector("#inspX");
+    const iy = body.querySelector("#inspY");
+    const applySpawn = () => {
+      const nx = clamp(parseInt(ix.value, 10) || 0, 0, MAX_SPAWN_X);
+      const ny = clamp(parseInt(iy.value, 10) || 0, 0, MAX_SPAWN_Y);
+      if (nx === state.level.spawn_points[sel.index][0] && ny === state.level.spawn_points[sel.index][1]) return;
+      recordChange(() => {
+        state.level.spawn_points[sel.index] = [nx, ny];
+      });
+    };
+    ix.addEventListener("change", applySpawn);
+    iy.addEventListener("change", applySpawn);
+    return;
+  }
+
+  const p = state.level[sel.layer][sel.index];
+  if (!p) return;
+  const rec = state.sprites.get(p.sprite);
+  const badgeHtml = rec
+    ? `<span class="badge">${rec.width}&times;${rec.height}</span>`
+    : `<span class="badge warn">missing BMP</span>`;
+
+  body.innerHTML = `
+    <div class="inspector-head">
+      <span class="inspector-name" id="inspSpriteName"></span>
+      ${badgeHtml}
+    </div>
+    <div class="inspector-grid">
+      <div class="field"><label for="inspX">X</label><input id="inspX" type="number" step="1" value="${p.x}"></div>
+      <div class="field"><label for="inspY">Y</label><input id="inspY" type="number" step="1" value="${p.y}"></div>
+    </div>
+    <div class="field" style="margin-bottom:8px;">
+      <label for="inspLayer">Layer</label>
+      <select id="inspLayer">
+        <option value="foreground">Foreground (solid)</option>
+        <option value="background">Background (pass-through)</option>
+      </select>
+    </div>
+    <div class="btn-row">
+      <button id="btnInspDup">Duplicate</button>
+      <button id="btnInspDel" class="danger">Delete</button>
+    </div>
+  `;
+  body.querySelector("#inspSpriteName").textContent = p.sprite;
+  const ix = body.querySelector("#inspX");
+  const iy = body.querySelector("#inspY");
+  const il = body.querySelector("#inspLayer");
+  il.value = sel.layer;
+
+  const applyPos = () => {
+    const nx = parseInt(ix.value, 10);
+    const ny = parseInt(iy.value, 10);
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) return;
+    if (nx === p.x && ny === p.y) return;
+    recordChange(() => {
+      state.level[sel.layer][sel.index].x = nx;
+      state.level[sel.layer][sel.index].y = ny;
+    });
+  };
+  ix.addEventListener("change", applyPos);
+  iy.addEventListener("change", applyPos);
+  il.addEventListener("change", () => {
+    if (il.value !== sel.layer) movePlacementLayer(sel.layer, sel.index);
+  });
+  body.querySelector("#btnInspDup").addEventListener("click", () => duplicatePlacement(sel.layer, sel.index));
+  body.querySelector("#btnInspDel").addEventListener("click", () => deletePlacement(sel.layer, sel.index));
+}
+
+function renderStatus() {
+  const toolNames = {
+    select: "Select",
+    place: "Place",
+    spawn0: "P1 Spawn",
+    spawn1: "P2 Spawn",
+  };
+  el.statusTool.textContent = toolNames[state.tool] || state.tool;
+  el.statusBg.textContent = String(state.level.background.length);
+  el.statusFg.textContent = String(state.level.foreground.length);
+  el.statusSolid.textContent = String(computeAllSolidRects().length);
+  el.statusSprites.textContent = String(state.sprites.size);
+  el.statusCursor.textContent = state.hoverPixel ? `${state.hoverPixel.x}, ${state.hoverPixel.y}` : "-, -";
+}
+
+function renderControls() {
+  el.toolSelect.classList.toggle("active", state.tool === "select");
+  el.toolPlace.classList.toggle("active", state.tool === "place");
+  el.toolSpawn0.classList.toggle("active", state.tool === "spawn0");
+  el.toolSpawn1.classList.toggle("active", state.tool === "spawn1");
+  el.levelCanvas.classList.toggle("select-mode", state.tool === "select");
+  el.levelCanvas.classList.toggle("dragging", Boolean(state.drag));
+
+  el.layerBgBtn.classList.toggle("active", state.activeLayer === "background");
+  el.layerFgBtn.classList.toggle("active", state.activeLayer === "foreground");
+
+  el.chkPickAny.checked = state.pickAnyLayer;
+  el.chkCollision.checked = state.showCollision;
+  el.chkSpawns.checked = state.showSpawns;
+  el.chkGrid.checked = state.showGrid;
+
+  el.btnUndo.disabled = state.undoStack.length === 0;
+  el.btnRedo.disabled = state.redoStack.length === 0;
+  el.dirtyPill.classList.toggle("visible", state.dirty);
+
+  el.zoomRange.value = String(state.zoom);
+  el.zoomLabel.textContent = state.zoom + "×";
+  if (document.activeElement !== el.filenameInput) {
+    el.filenameInput.value = state.filename;
+  }
+}
+
+function renderAll() {
+  state.selection = clampSelection(state.selection);
+  renderControls();
+  renderSkyOptions();
+  renderSpriteLibrary();
+  renderLayerList("foreground", el.fgList, el.fgCountBadge);
+  renderLayerList("background", el.bgList, el.bgCountBadge);
+  renderInspector();
+  renderCanvases();
+  renderStatus();
+  syncWarnings();
+}
+
+/* ---------- Editing operations ---------- */
+
+function setTool(tool) {
+  state.tool = tool;
+  renderControls();
+  renderStatus();
+  renderCanvases();
+}
+
+function moveZOrder(layerName, fromIdx, toIdx) {
+  const arr = state.level[layerName];
+  if (toIdx < 0 || toIdx >= arr.length) return;
+  recordChange(() => {
+    const [item] = state.level[layerName].splice(fromIdx, 1);
+    state.level[layerName].splice(toIdx, 0, item);
+    state.selection = { kind: "placement", layer: layerName, index: toIdx };
+  });
+}
+
+function movePlacementLayer(fromLayer, idx) {
+  const toLayer = fromLayer === "foreground" ? "background" : "foreground";
+  recordChange(() => {
+    const [item] = state.level[fromLayer].splice(idx, 1);
+    state.level[toLayer].push(item);
+    state.activeLayer = toLayer;
+    state.selection = { kind: "placement", layer: toLayer, index: state.level[toLayer].length - 1 };
+  });
+}
+
+function duplicatePlacement(layerName, idx) {
+  const src = state.level[layerName][idx];
+  if (!src) return;
+  recordChange(() => {
+    state.level[layerName].push({ sprite: src.sprite, x: src.x + 2, y: src.y });
+    state.selection = { kind: "placement", layer: layerName, index: state.level[layerName].length - 1 };
+  });
+}
+
+function deletePlacement(layerName, idx) {
+  recordChange(() => {
+    state.level[layerName].splice(idx, 1);
+    state.selection = null;
+  });
+}
+
+function quickAddCentered(layerName) {
+  if (!state.activeBrushSprite || !state.sprites.has(state.activeBrushSprite)) return;
+  const rec = state.sprites.get(state.activeBrushSprite);
+  const cx = Math.floor((MATRIX_WIDTH - rec.width) / 2);
+  const cy = Math.floor((MATRIX_HEIGHT - rec.height) / 2);
+  recordChange(() => {
+    state.level[layerName].push({ sprite: rec.name, x: cx, y: cy });
+    state.activeLayer = layerName;
+    state.selection = { kind: "placement", layer: layerName, index: state.level[layerName].length - 1 };
+  });
+}
+
+function nudgeSelection(dx, dy) {
+  const sel = state.selection;
+  if (!sel) return;
+  if (sel.kind === "spawn") {
+    const [sx, sy] = state.level.spawn_points[sel.index];
+    const nx = clamp(sx + dx, 0, MAX_SPAWN_X);
+    const ny = clamp(sy + dy, 0, MAX_SPAWN_Y);
+    if (nx === sx && ny === sy) return;
+    recordChange(() => {
+      state.level.spawn_points[sel.index] = [nx, ny];
+    });
+    return;
+  }
+  const p = state.level[sel.layer][sel.index];
+  if (!p) return;
+  recordChange(() => {
+    state.level[sel.layer][sel.index].x += dx;
+    state.level[sel.layer][sel.index].y += dy;
+  });
+}
+
+/* ---------- Zoom ---------- */
+
+function setZoom(z) {
+  state.zoom = clamp(Math.round(z), 4, 24);
+  renderControls();
+  renderCanvases();
+}
+
+function fitZoom() {
+  const availW = Math.max(256, el.canvasScroll.clientWidth - 48);
+  const availH = Math.max(128, el.canvasScroll.clientHeight - 48);
+  const best = Math.floor(Math.min(availW / MATRIX_WIDTH, availH / MATRIX_HEIGHT));
+  setZoom(best);
+}
+
+/* ---------- File Loading & Saving ---------- */
+
+async function loadBmpFiles(fileList) {
+  clearError();
+  let loaded = 0;
+  let skipped = 0;
+  const failures = [];
+
+  for (const file of fileList) {
+    if (isAppleDouble(file.name) || !/\.bmp$/i.test(file.name)) {
+      skipped++;
+      continue;
+    }
+    try {
+      const buf = await file.arrayBuffer();
+      const parsed = parseBmp(buf);
+      const rec = buildSpriteRecord(file.name, parsed);
+      state.sprites.set(file.name, rec);
+      state.knownSizes.set(file.name, { width: rec.width, height: rec.height });
+      loaded++;
+    } catch (err) {
+      failures.push(`${file.name}: ${err.message}`);
+    }
+  }
+
+  if (!state.activeBrushSprite && state.sprites.size > 0) {
+    const firstNonSky = Array.from(state.sprites.values())
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .find((r) => !(r.width === MATRIX_WIDTH && r.height === MATRIX_HEIGHT));
+    state.activeBrushSprite = (firstNonSky || state.sprites.values().next().value).name;
+  }
+
+  if (failures.length > 0) {
+    showError("Failed to load BMP(s): " + failures.join("; "));
+  }
+  state.extraWarnMsg = skipped > 0 && loaded > 0
+    ? `Loaded ${loaded} BMP(s); skipped ${skipped} non-BMP/AppleDouble file(s).`
+    : "";
+  renderAll();
+}
+
+async function loadSpritesFolder() {
+  if (!hasDirPicker) return;
+  try {
+    const dirHandle = await window.showDirectoryPicker({ mode: "read" });
+    const files = [];
+    for await (const entry of dirHandle.values()) {
+      if (entry.kind !== "file") continue;
+      if (isAppleDouble(entry.name) || !/\.bmp$/i.test(entry.name)) continue;
+      files.push(await entry.getFile());
+    }
+    await loadBmpFiles(files);
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    showError("Failed to read sprites folder: " + err.message);
+  }
+}
+
+async function loadLevelFile(file, handle = null) {
+  try {
+    clearError();
+    const text = await file.text();
+    const parsed = parseLevelJson(text);
+    state.level = parsed;
+    state.fileHandle = handle;
+    state.filename = file.name || (parsed.name + ".json");
+    state.selection = null;
+    state.undoStack.length = 0;
+    state.redoStack.length = 0;
+    state.dirty = false;
+    state.extraWarnMsg = "";
+    renderAll();
+  } catch (err) {
+    showError(`Failed to open ${file.name}: ${err.message}`);
+  }
+}
+
+async function openJson() {
+  if (hasFilePicker) {
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: "Level JSON", accept: { "application/json": [".json"] } }],
+        multiple: false,
+      });
+      const file = await handle.getFile();
+      await loadLevelFile(file, handle);
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      showError("Failed to open level file: " + err.message);
+    }
+  } else {
+    el.hiddenJsonInput.value = "";
+    el.hiddenJsonInput.click();
+  }
+}
+
+function normalizeSaveFilename() {
+  const raw = el.filenameInput.value.trim() || (state.level.name + ".json");
+  return raw.toLowerCase().endsWith(".json") ? raw : raw + ".json";
+}
+
+function triggerDownload(filename, content) {
+  const blob = new Blob([content], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function saveJson(forcePicker = false) {
+  try {
+    clearError();
+    const filename = normalizeSaveFilename();
+    state.filename = filename;
+    const baseName = filename.replace(/\.json$/i, "");
+    if (!state.level.name && baseName) {
+      state.level.name = baseName;
+    }
+    const content = serializeLevelJson(state.level);
+
+    if (hasSavePicker && (forcePicker || state.fileHandle)) {
+      let handle = forcePicker ? null : state.fileHandle;
+      if (!handle) {
+        handle = await window.showSaveFilePicker({
+          suggestedName: filename,
+          types: [{ description: "Level JSON", accept: { "application/json": [".json"] } }],
+        });
+      }
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      state.fileHandle = handle;
+      state.filename = handle.name || filename;
+    } else if (hasSavePicker && !state.fileHandle) {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description: "Level JSON", accept: { "application/json": [".json"] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      state.fileHandle = handle;
+      state.filename = handle.name || filename;
+    } else {
+      triggerDownload(filename, content);
+    }
+
+    state.dirty = false;
+    renderAll();
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    showError("Failed to save level JSON: " + err.message);
+  }
+}
+
+/* ---------- Events ---------- */
+
+el.btnNew.addEventListener("click", () => {
+  renderSkyOptions();
+  el.newLevelName.value = "new_level";
+  el.newDialog.showModal();
+  el.newLevelName.select();
+});
+
+el.btnCancelNew.addEventListener("click", () => el.newDialog.close());
+
+el.btnConfirmNew.addEventListener("click", () => {
+  const name = el.newLevelName.value.trim() || "new_level";
+  const sky = el.newLevelSky.value || "";
+  state.level = {
+    name,
+    sky,
+    background: [],
+    foreground: [],
+    spawn_points: [[10, 28], [27, 28]],
+  };
+  state.fileHandle = null;
+  state.filename = name + ".json";
+  state.selection = null;
+  state.undoStack.length = 0;
+  state.redoStack.length = 0;
+  state.dirty = true;
+  state.extraWarnMsg = "";
+  el.newDialog.close();
+  renderAll();
+});
+
+el.btnOpen.addEventListener("click", openJson);
+el.btnSave.addEventListener("click", () => saveJson(false));
+el.btnSaveAs.addEventListener("click", () => saveJson(true));
+el.btnLoadFolder.addEventListener("click", loadSpritesFolder);
+el.btnImportBmps.addEventListener("click", () => {
+  el.hiddenBmpInput.value = "";
+  el.hiddenBmpInput.click();
+});
+
+el.hiddenJsonInput.addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (file) await loadLevelFile(file, null);
+});
+
+el.hiddenBmpInput.addEventListener("change", async (e) => {
+  const files = e.target.files ? Array.from(e.target.files) : [];
+  if (files.length > 0) await loadBmpFiles(files);
+});
+
+el.filenameInput.addEventListener("input", () => {
+  state.filename = el.filenameInput.value;
+});
+
+el.btnDismissError.addEventListener("click", clearError);
+el.btnDismissWarn.addEventListener("click", () => {
+  state.warnDismissed = true;
+  syncWarnings();
+});
+
+for (const btn of [el.toolSelect, el.toolPlace, el.toolSpawn0, el.toolSpawn1]) {
+  btn.addEventListener("click", () => setTool(btn.dataset.tool));
+}
+
+el.layerBgBtn.addEventListener("click", () => {
+  state.activeLayer = "background";
+  renderControls();
+});
+el.layerFgBtn.addEventListener("click", () => {
+  state.activeLayer = "foreground";
+  renderControls();
+});
+
+el.chkPickAny.addEventListener("change", () => {
+  state.pickAnyLayer = el.chkPickAny.checked;
+});
+el.chkCollision.addEventListener("change", () => {
+  state.showCollision = el.chkCollision.checked;
+  renderCanvases();
+});
+el.chkSpawns.addEventListener("change", () => {
+  state.showSpawns = el.chkSpawns.checked;
+  renderCanvases();
+});
+el.chkGrid.addEventListener("change", () => {
+  state.showGrid = el.chkGrid.checked;
+  renderCanvases();
+});
+
+el.btnUndo.addEventListener("click", undo);
+el.btnRedo.addEventListener("click", redo);
+
+el.skySelect.addEventListener("change", () => {
+  const nextSky = el.skySelect.value;
+  if (nextSky === state.level.sky) return;
+  recordChange(() => {
+    state.level.sky = nextSky;
+  });
+});
+
+el.spriteFilter.addEventListener("input", () => {
+  state.spriteFilter = el.spriteFilter.value;
+  renderSpriteLibrary();
+});
+
+el.btnQuickAddBg.addEventListener("click", () => quickAddCentered("background"));
+el.btnQuickAddFg.addEventListener("click", () => quickAddCentered("foreground"));
+
+el.btnZoomOut.addEventListener("click", () => setZoom(state.zoom - 2));
+el.btnZoomIn.addEventListener("click", () => setZoom(state.zoom + 2));
+el.zoomRange.addEventListener("input", () => setZoom(parseInt(el.zoomRange.value, 10)));
+el.btnZoomFit.addEventListener("click", fitZoom);
+
+/* Canvas pointer interaction */
+
+el.levelCanvas.addEventListener("pointermove", (evt) => {
+  const pt = eventToPixel(evt);
+  state.hoverPixel = pt;
+  el.statusCursor.textContent = `${pt.x}, ${pt.y}`;
+
+  if (state.drag) {
+    const dx = pt.x - state.drag.startPx.x;
+    const dy = pt.y - state.drag.startPx.y;
+    if (state.drag.target.kind === "spawn") {
+      const nx = clamp(state.drag.origX + dx, 0, MAX_SPAWN_X);
+      const ny = clamp(state.drag.origY + dy, 0, MAX_SPAWN_Y);
+      state.level.spawn_points[state.drag.target.index] = [nx, ny];
+      state.drag.moved = (nx !== state.drag.origX || ny !== state.drag.origY);
+    } else {
+      const nx = state.drag.origX + dx;
+      const ny = state.drag.origY + dy;
+      const p = state.level[state.drag.target.layer][state.drag.target.index];
+      p.x = nx;
+      p.y = ny;
+      state.drag.moved = (nx !== state.drag.origX || ny !== state.drag.origY);
+    }
+    renderCanvases();
+    renderInspector();
+    renderLayerList("foreground", el.fgList, el.fgCountBadge);
+    renderLayerList("background", el.bgList, el.bgCountBadge);
+    renderStatus();
+    return;
+  }
+
+  renderCanvases();
+});
+
+el.levelCanvas.addEventListener("pointerleave", () => {
+  state.hoverPixel = null;
+  el.statusCursor.textContent = "-, -";
+  if (!state.drag) renderCanvases();
+});
+
+el.levelCanvas.addEventListener("pointerdown", (evt) => {
+  if (evt.button !== 0) return;
+  const pt = eventToPixel(evt);
+
+  if (state.tool === "place") {
+    if (!state.activeBrushSprite || !state.sprites.has(state.activeBrushSprite)) return;
+    recordChange(() => {
+      state.level[state.activeLayer].push({
+        sprite: state.activeBrushSprite,
+        x: pt.x,
+        y: pt.y,
+      });
+      state.selection = {
+        kind: "placement",
+        layer: state.activeLayer,
+        index: state.level[state.activeLayer].length - 1,
+      };
+    });
+    return;
+  }
+
+  if (state.tool === "spawn0" || state.tool === "spawn1") {
+    const idx = state.tool === "spawn0" ? 0 : 1;
+    const sx = clamp(pt.x, 0, MAX_SPAWN_X);
+    const sy = clamp(pt.y, 0, MAX_SPAWN_Y);
+    recordChange(() => {
+      state.level.spawn_points[idx] = [sx, sy];
+      state.selection = { kind: "spawn", index: idx };
+      state.tool = "select";
+    });
+    return;
+  }
+
+  // Select / Move
+  const hit = hitTestCanvas(pt.x, pt.y);
+  state.selection = hit;
+  if (hit) {
+    const snapshot = cloneLevel(state.level);
+    let origX = 0;
+    let origY = 0;
+    if (hit.kind === "spawn") {
+      [origX, origY] = state.level.spawn_points[hit.index];
+    } else {
+      const p = state.level[hit.layer][hit.index];
+      origX = p.x;
+      origY = p.y;
+      state.activeLayer = hit.layer;
+    }
+    state.drag = {
+      target: hit,
+      startPx: pt,
+      origX,
+      origY,
+      snapshot,
+      moved: false,
+    };
+    el.levelCanvas.setPointerCapture(evt.pointerId);
+  }
+  renderAll();
+});
+
+const finishDrag = (evt) => {
+  if (!state.drag) return;
+  const { snapshot, moved } = state.drag;
+  state.drag = null;
+  if (evt && el.levelCanvas.hasPointerCapture && el.levelCanvas.hasPointerCapture(evt.pointerId)) {
+    el.levelCanvas.releasePointerCapture(evt.pointerId);
+  }
+  if (moved) {
+    pushUndoSnapshot(snapshot);
+    state.dirty = true;
+  }
+  renderAll();
+};
+
+el.levelCanvas.addEventListener("pointerup", finishDrag);
+el.levelCanvas.addEventListener("pointercancel", finishDrag);
+
+/* Global Drag & Drop */
+
+let dragCounter = 0;
+window.addEventListener("dragenter", (e) => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;
+  e.preventDefault();
+  dragCounter++;
+  el.dropOverlay.classList.add("active");
+});
+
+window.addEventListener("dragover", (e) => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;
+  e.preventDefault();
+});
+
+window.addEventListener("dragleave", () => {
+  dragCounter = Math.max(0, dragCounter - 1);
+  if (dragCounter === 0) el.dropOverlay.classList.remove("active");
+});
+
+window.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  dragCounter = 0;
+  el.dropOverlay.classList.remove("active");
+  const files = e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+  if (files.length === 0) return;
+
+  const bmps = files.filter((f) => !isAppleDouble(f.name) && /\.bmp$/i.test(f.name));
+  const jsons = files.filter((f) => !isAppleDouble(f.name) && /\.json$/i.test(f.name));
+
+  // Load BMPs first so dropped JSON references resolve immediately.
+  if (bmps.length > 0) await loadBmpFiles(bmps);
+  if (jsons.length > 0) await loadLevelFile(jsons[0], null);
+});
+
+/* Keyboard Shortcuts */
+
+window.addEventListener("keydown", (e) => {
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    saveJson(e.shiftKey);
+    return;
+  }
+
+  const tag = (e.target && e.target.tagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+
+  if (mod && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    if (e.shiftKey) redo();
+    else undo();
+    return;
+  }
+  if (mod && e.key.toLowerCase() === "y") {
+    e.preventDefault();
+    redo();
+    return;
+  }
+
+  switch (e.key) {
+    case "v":
+    case "V":
+      setTool("select");
+      break;
+    case "p":
+    case "P":
+      setTool("place");
+      break;
+    case "1":
+      setTool("spawn0");
+      break;
+    case "2":
+      setTool("spawn1");
+      break;
+    case "g":
+    case "G":
+      state.showGrid = !state.showGrid;
+      renderControls();
+      renderCanvases();
+      break;
+    case "c":
+    case "C":
+      state.showCollision = !state.showCollision;
+      renderControls();
+      renderCanvases();
+      break;
+    case "Escape":
+      if (state.tool !== "select") setTool("select");
+      else if (state.selection) {
+        state.selection = null;
+        renderAll();
+      }
+      break;
+    case "Delete":
+    case "Backspace":
+      if (state.selection && state.selection.kind === "placement") {
+        e.preventDefault();
+        deletePlacement(state.selection.layer, state.selection.index);
+      }
+      break;
+    case "ArrowLeft":
+    case "ArrowRight":
+    case "ArrowUp":
+    case "ArrowDown": {
+      if (!state.selection) return;
+      e.preventDefault();
+      const step = e.shiftKey ? 5 : 1;
+      const dx = e.key === "ArrowLeft" ? -step : (e.key === "ArrowRight" ? step : 0);
+      const dy = e.key === "ArrowUp" ? -step : (e.key === "ArrowDown" ? step : 0);
+      nudgeSelection(dx, dy);
+      break;
+    }
+  }
+});
+
+window.addEventListener("beforeunload", (e) => {
+  if (!state.dirty) return;
+  e.preventDefault();
+  e.returnValue = "";
+});
+
+/* Initial render */
+renderAll();
+fitZoom();
+</script>
+</body>
+</html>
