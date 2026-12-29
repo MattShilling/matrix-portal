@@ -3,9 +3,25 @@ from adafruit_matrixportal.graphics import Graphics
 
 from . import config
 
+_LAYER_SKY = 0
+_LAYER_BG = 1
+_LAYER_PLAYERS = 2
+_LAYER_FG = 3
+_LAYER_FX = 4
+
+_HEART_PIXELS = ((0, 0), (2, 0), (0, 1), (1, 1), (2, 1), (1, 2))
+
+
+class Heart:
+    def __init__(self, sprite):
+        self.active = False
+        self.x = 0.0
+        self.y = 0.0
+        self.sprite = sprite
+
 
 def pixel_coord(value):
-    return int(value + 0.5)
+    return int(value + 0.5) if value >= 0.0 else int(value - 0.5)
 
 
 def _build_sprite_resources(sprite_def, resource_cache, transparent_zero=True):
@@ -49,12 +65,23 @@ def _build_layer_group(placements, resource_cache):
     return group
 
 
-def _sync_sprite_positions(player, px, py):
+def _build_level_layers(level):
+    resource_cache = {}
+    sky_bmp, sky_pal = _build_sprite_resources(
+        level.sky, resource_cache, transparent_zero=False
+    )
+    sky = displayio.TileGrid(sky_bmp, pixel_shader=sky_pal, x=0, y=0)
+    bg_group = _build_layer_group(level.background, resource_cache)
+    fg_group = _build_layer_group(level.foreground, resource_cache)
+    return sky, bg_group, fg_group
+
+
+def _sync_sprite_positions(player, px, py, wrap_x=True):
     if px != player.sprite.x:
         player.sprite.x = px
     if py != player.sprite.y:
         player.sprite.y = py
-    if px > config.WIDTH - config.CUBE_SIZE:
+    if wrap_x and px > config.WIDTH - config.CUBE_SIZE:
         wx = px - config.WIDTH
         if wx != player.wrap_sprite.x:
             player.wrap_sprite.x = wx
@@ -66,8 +93,17 @@ def _sync_sprite_positions(player, px, py):
         player.wrap_sprite.hidden = True
 
 
-def setup_display(players, level):
+def load_level_display(graphics, level):
+    sky, bg_group, fg_group = _build_level_layers(level)
+    root = graphics.display.root_group
+    root[_LAYER_SKY] = sky
+    root[_LAYER_BG] = bg_group
+    root[_LAYER_FG] = fg_group
+
+
+def setup_display(players, level, wrap_x=True):
     graphics = Graphics(
+        default_bg=None,
         bit_depth=config.BIT_DEPTH,
         width=config.WIDTH,
         height=config.HEIGHT,
@@ -79,15 +115,8 @@ def setup_display(players, level):
         debug=False,
     )
 
-    resource_cache = {}
-
-    sky_bmp, sky_pal = _build_sprite_resources(
-        level.sky, resource_cache, transparent_zero=False
-    )
-    sky = displayio.TileGrid(sky_bmp, pixel_shader=sky_pal, x=0, y=0)
-    bg_group = _build_layer_group(level.background, resource_cache)
+    sky, bg_group, fg_group = _build_level_layers(level)
     player_group = displayio.Group()
-    fg_group = _build_layer_group(level.foreground, resource_cache)
 
     square_bitmap = displayio.Bitmap(config.CUBE_SIZE, config.CUBE_SIZE, 2)
     square_bitmap[1, 1] = 1
@@ -96,7 +125,9 @@ def setup_display(players, level):
         palette = displayio.Palette(2)
         palette[0] = config.CUBE_COLOR
         palette[1] = player.dot_color
-        px = pixel_coord(player.x) % config.WIDTH
+        px = pixel_coord(player.x)
+        if wrap_x:
+            px %= config.WIDTH
         py = pixel_coord(player.y)
         sprite = displayio.TileGrid(
             square_bitmap,
@@ -117,20 +148,98 @@ def setup_display(players, level):
         player.dot_visible = True
         player_group.append(sprite)
         player_group.append(wrap_sprite)
-        _sync_sprite_positions(player, px, py)
+        _sync_sprite_positions(player, px, py, wrap_x=wrap_x)
 
-    graphics.splash.append(sky)
-    graphics.splash.append(bg_group)
-    graphics.splash.append(player_group)
-    graphics.splash.append(fg_group)
+    fx_group = displayio.Group()
+    heart_bitmap = displayio.Bitmap(config.HEART_WIDTH, config.HEART_HEIGHT, 2)
+    for hx, hy in _HEART_PIXELS:
+        heart_bitmap[hx, hy] = 1
+    heart_palette = displayio.Palette(2)
+    heart_palette.make_transparent(0)
+    heart_palette[1] = config.HEART_COLOR
+    hearts = []
+    for _ in range(config.MAX_HEARTS):
+        heart_sprite = displayio.TileGrid(
+            heart_bitmap, pixel_shader=heart_palette, x=0, y=0
+        )
+        heart_sprite.hidden = True
+        fx_group.append(heart_sprite)
+        hearts.append(Heart(heart_sprite))
 
-    return graphics
+    root = displayio.Group()
+    root.append(sky)
+    root.append(bg_group)
+    root.append(player_group)
+    root.append(fg_group)
+    root.append(fx_group)
+    graphics.display.root_group = root
+
+    return graphics, hearts
 
 
-def sync_player(player, dot_on):
-    px = pixel_coord(player.x) % config.WIDTH
+def sync_player(player, dot_on, wrap_x=True):
+    px = pixel_coord(player.x)
+    if wrap_x:
+        px %= config.WIDTH
     py = pixel_coord(player.y)
-    _sync_sprite_positions(player, px, py)
+    _sync_sprite_positions(player, px, py, wrap_x=wrap_x)
     if dot_on != player.dot_visible:
         player.palette[1] = player.dot_color if dot_on else config.CUBE_COLOR
         player.dot_visible = dot_on
+
+
+def spawn_heart(hearts, player, other, wrap_x=True):
+    if not hearts:
+        return
+    chosen = None
+    for heart in hearts:
+        if not heart.active:
+            chosen = heart
+            break
+    if chosen is None:
+        chosen = hearts[0]
+        for heart in hearts[1:]:
+            if heart.y < chosen.y:
+                chosen = heart
+
+    bx = other.x
+    if wrap_x:
+        best_dist = abs(bx - player.x)
+        for off in (-float(config.WIDTH), float(config.WIDTH)):
+            cand = other.x + off
+            dist = abs(cand - player.x)
+            if dist < best_dist:
+                best_dist = dist
+                bx = cand
+
+    mid_x = (player.x + bx) * 0.5 + (config.CUBE_SIZE - config.HEART_WIDTH) * 0.5
+    if wrap_x:
+        mid_x %= config.WIDTH
+    start_y = min(player.y, other.y) - config.HEART_HEIGHT
+
+    chosen.active = True
+    chosen.x = mid_x
+    chosen.y = start_y
+    chosen.sprite.x = pixel_coord(mid_x)
+    chosen.sprite.y = pixel_coord(start_y)
+    chosen.sprite.hidden = False
+
+
+def update_hearts(hearts, dt):
+    for heart in hearts:
+        if not heart.active:
+            continue
+        heart.y -= config.HEART_RISE_SPEED * dt
+        if heart.y + config.HEART_HEIGHT <= 0.0:
+            heart.active = False
+            heart.sprite.hidden = True
+            continue
+        py = pixel_coord(heart.y)
+        if py != heart.sprite.y:
+            heart.sprite.y = py
+
+
+def clear_hearts(hearts):
+    for heart in hearts:
+        heart.active = False
+        heart.sprite.hidden = True

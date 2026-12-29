@@ -19,4 +19,6 @@ def read_player_input(gp):
             move_x = 1
 
     jump_held = bool(gp.button_a)
-    return move_x, jump_held
+    b_held = bool(gp.button_b)
+    x_held = bool(gp.button_x)
+    return move_x, jump_held, b_held, x_held

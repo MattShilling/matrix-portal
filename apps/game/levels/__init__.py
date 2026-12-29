@@ -144,14 +144,23 @@ def load_level_file(path):
     return Level(name, sky, background, foreground, spawn_points)
 
 
-def get_level(name):
-    """Load and return the JSON Level matching name from LEVELS_DIR."""
+def validate_level_name(name, path=None):
+    """Validate that a level reference is a plain basename without .json."""
     if (
         not isinstance(name, str)
         or not name
         or "/" in name
         or "\\" in name
         or ".." in name
+        or name.endswith(".json")
     ):
+        if path is not None:
+            raise ValueError("Invalid level name %r in %s" % (name, path))
         raise ValueError("Invalid level name: %r" % (name,))
+    return name
+
+
+def get_level(name):
+    """Load and return the JSON Level matching name from LEVELS_DIR."""
+    validate_level_name(name)
     return load_level_file(LEVELS_DIR + "/" + name + ".json")

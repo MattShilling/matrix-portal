@@ -10,9 +10,8 @@
     { "sprite": "hill_right.bmp", "x": 33, "y": 24 },
     { "sprite": "hill_right.bmp", "x": 44, "y": 18 },
     { "sprite": "hill_right.bmp", "x": 64, "y": 24 },
-    { "sprite": "dirt_block.bmp", "x": 41, "y": 24 },
-    { "sprite": "dirt_block.bmp", "x": 48, "y": 24 },
-    { "sprite": "dirt_block.bmp", "x": 37, "y": 26 }
+    { "sprite": "dirt_block.bmp", "x": 56, "y": 26 },
+    { "sprite": "dirt_block.bmp", "x": 48, "y": 25 }
   ],
   "spawn_points": [
     [10, 28],

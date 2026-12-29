@@ -1,0 +1,2460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matrix Portal Game Editor</title>
+<style>
+  :root {
+    --bg: #111318;
+    --panel: #181b22;
+    --panel-alt: #1f232c;
+    --border: #2c313d;
+    --text: #e6e9ef;
+    --muted: #8f96a3;
+    --accent: #4c8bf5;
+    --accent-hover: #649bf8;
+    --danger: #e05d6f;
+    --warn: #e5b567;
+    --ok: #5ec27a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    overflow: hidden;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  button, input, select {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 9px;
+  }
+
+  button {
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  button:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: #252a36;
+  }
+
+  button:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  button.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  button.danger:hover:not(:disabled) {
+    border-color: var(--danger);
+    color: #ff9aa6;
+  }
+
+  button.active {
+    border-color: var(--accent);
+    background: rgba(76, 139, 245, 0.22);
+    color: #fff;
+  }
+
+  input:focus, select:focus, button:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 0;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 600;
+    font-size: 13px;
+    margin-right: 4px;
+    white-space: nowrap;
+  }
+
+  .brand-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--ok));
+    box-shadow: 0 0 8px rgba(76, 139, 245, 0.65);
+  }
+
+  .toolbar-sep {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    margin: 0 2px;
+  }
+
+  .filename-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  #filenameInput {
+    width: 148px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .dirty-pill {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(229, 181, 103, 0.14);
+    border: 1px solid rgba(229, 181, 103, 0.45);
+    color: var(--warn);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .dirty-pill.visible {
+    display: inline-flex;
+  }
+
+  /* Banners */
+  .banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 12px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .banner.error {
+    display: flex;
+    background: rgba(224, 93, 111, 0.16);
+    border-bottom: 1px solid rgba(224, 93, 111, 0.45);
+    color: #ffb2bc;
+  }
+
+  .banner.warn {
+    display: flex;
+    background: rgba(229, 181, 103, 0.14);
+    border-bottom: 1px solid rgba(229, 181, 103, 0.42);
+    color: #f3d298;
+  }
+
+  .banner button {
+    padding: 2px 7px;
+    font-size: 11px;
+  }
+
+  /* Workspace */
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .sidebar {
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex-shrink: 0;
+  }
+
+  .sidebar-left {
+    width: 248px;
+    border-right: 1px solid var(--border);
+  }
+
+  .sidebar-right {
+    width: 236px;
+    border-left: 1px solid var(--border);
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 11px 7px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+
+  .badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .badge.accent {
+    color: #b7d2ff;
+    border-color: rgba(76, 139, 245, 0.45);
+    background: rgba(76, 139, 245, 0.14);
+  }
+
+  .badge.ok {
+    color: #a9e7ba;
+    border-color: rgba(94, 194, 122, 0.45);
+    background: rgba(94, 194, 122, 0.14);
+  }
+
+  .badge.warn {
+    color: #f3d298;
+    border-color: rgba(229, 181, 103, 0.45);
+    background: rgba(229, 181, 103, 0.14);
+  }
+
+  .filter-box {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .filter-box input {
+    width: 100%;
+  }
+
+  .scroll-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-height: 0;
+  }
+
+  .empty-note {
+    padding: 14px 10px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+    text-align: center;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.015);
+  }
+
+  /* Available Level Card */
+  .avail-card {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel-alt);
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .avail-card:hover {
+    border-color: rgba(76, 139, 245, 0.55);
+  }
+
+  .avail-thumb {
+    width: 64px;
+    height: 32px;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: #0a0b0e;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  .avail-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .avail-name {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .avail-sub {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .avail-card button {
+    padding: 3px 7px;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  /* Center Stage */
+  .center-stage {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.035) 1px, transparent 0) 0 0 / 16px 16px,
+      var(--bg);
+  }
+
+  .stage-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: rgba(24, 27, 34, 0.92);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .field-inline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  #gameNameInput {
+    width: 140px;
+    font-family: var(--mono);
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .stage-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Progression Strip */
+  .strip-section {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px 10px;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  .section-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+
+  .section-sub {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .progression-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 14px 6px 18px;
+    flex: 1;
+    min-height: 0;
+    align-content: center;
+  }
+
+  .loop-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px 9px;
+    min-width: 78px;
+    max-width: 104px;
+    border: 1px dashed rgba(76, 139, 245, 0.45);
+    border-radius: 8px;
+    background: rgba(76, 139, 245, 0.07);
+    color: #9fc0fb;
+    font-size: 11px;
+    text-align: center;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .loop-pill:hover {
+    background: rgba(76, 139, 245, 0.14);
+    border-color: var(--accent);
+  }
+
+  .loop-pill .loop-arrow {
+    font-size: 15px;
+    line-height: 1;
+  }
+
+  .loop-pill .loop-target {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text);
+    max-width: 86px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .connector {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: var(--muted);
+    font-size: 14px;
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  .connector span {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    opacity: 0.78;
+  }
+
+  .prog-card {
+    width: 156px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s;
+  }
+
+  .prog-card:hover {
+    border-color: #465066;
+  }
+
+  .prog-card.active {
+    border-color: var(--accent);
+    background: #1b2130;
+    box-shadow: 0 0 0 1px rgba(76, 139, 245, 0.35), 0 8px 20px rgba(0, 0, 0, 0.35);
+  }
+
+  .prog-card.missing {
+    border-style: dashed;
+    border-color: rgba(229, 181, 103, 0.6);
+  }
+
+  .prog-card.missing.active {
+    border-color: var(--warn);
+  }
+
+  .prog-card.drag-over {
+    border-color: var(--ok);
+    background: rgba(94, 194, 122, 0.12);
+  }
+
+  .prog-card.dragging {
+    opacity: 0.45;
+  }
+
+  .prog-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .prog-badges {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .prog-canvas-wrap {
+    position: relative;
+    width: 128px;
+    height: 64px;
+    margin: 0 auto;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    background: #0a0b0e;
+  }
+
+  .prog-canvas-wrap canvas {
+    display: block;
+    width: 128px;
+    height: 64px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  .prog-name {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .prog-sub {
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    min-height: 13px;
+  }
+
+  .prog-sub.warn {
+    color: var(--warn);
+  }
+
+  .prog-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.3fr 1fr;
+    gap: 4px;
+  }
+
+  .prog-actions button {
+    padding: 3px 4px;
+    font-size: 11px;
+  }
+
+  /* Seam Preview */
+  .seam-panel {
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+    padding: 11px 16px 14px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .seam-viewer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    min-height: 132px;
+  }
+
+  .seam-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .seam-slot.clickable {
+    cursor: pointer;
+  }
+
+  .seam-slot.clickable:hover .seam-canvas-box {
+    border-color: var(--accent);
+  }
+
+  .seam-canvas-box {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    background: #0a0b0e;
+    line-height: 0;
+  }
+
+  .seam-canvas-box.center {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(76, 139, 245, 0.25);
+  }
+
+  .seam-canvas-box canvas {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  .seam-divider {
+    width: 0;
+    height: 98px;
+    border-left: 2px dashed rgba(76, 139, 245, 0.78);
+    margin: 0 6px 20px;
+    position: relative;
+  }
+
+  .seam-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .seam-label strong {
+    color: var(--text);
+  }
+
+  /* Right Sidebar Order List */
+  .order-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 6px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--panel-alt);
+    cursor: pointer;
+    min-width: 0;
+  }
+
+  .order-row.active {
+    border-color: var(--accent);
+    background: rgba(76, 139, 245, 0.16);
+  }
+
+  .order-row.missing {
+    border-style: dashed;
+    border-color: rgba(229, 181, 103, 0.55);
+  }
+
+  .order-idx {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    width: 18px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .order-name {
+    flex: 1;
+    font-family: var(--mono);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .order-row button {
+    padding: 2px 5px;
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+
+  .manual-add {
+    padding: 9px 10px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .manual-add-row {
+    display: flex;
+    gap: 5px;
+  }
+
+  .manual-add-row input {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--mono);
+  }
+
+  .stats-box {
+    padding: 9px 11px;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  .stats-box .k {
+    color: var(--muted);
+  }
+
+  .stats-box .v {
+    font-family: var(--mono);
+    color: var(--text);
+    text-align: right;
+  }
+
+  .hints-box {
+    padding: 8px 11px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.45;
+    flex-shrink: 0;
+  }
+
+  /* Drop Overlay */
+  .drop-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 19, 24, 0.82);
+    border: 3px dashed var(--accent);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .drop-overlay.visible {
+    display: flex;
+  }
+
+  .drop-overlay-card {
+    padding: 20px 30px;
+    border-radius: 10px;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    text-align: center;
+  }
+
+  .drop-overlay-card small {
+    display: block;
+    margin-top: 6px;
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Status bar */
+  .statusbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 12px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  .statusbar strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .statusbar .right {
+    margin-left: auto;
+  }
+
+  .hidden-input {
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<header class="toolbar">
+  <div class="brand"><span class="brand-dot"></span>Game Editor</div>
+  <div class="toolbar-sep"></div>
+  <button id="btnNew" title="Create a new game progression">New</button>
+  <button id="btnOpenGame" title="Open a game progression JSON file">Open Game</button>
+  <button id="btnSave" class="primary" title="Save game JSON (Cmd/Ctrl+S)">Save</button>
+  <button id="btnSaveAs" title="Save game JSON to a new file">Save As...</button>
+  <div class="toolbar-sep"></div>
+  <button id="btnLoadLevelsFolder" title="Scan an assets/levels folder for *.json files">Load Levels Folder</button>
+  <button id="btnImportLevels" title="Import one or more level JSON files">Import Levels</button>
+  <button id="btnLoadSpritesFolder" title="Scan an assets/sprites folder for *.bmp files">Load Sprites Folder</button>
+  <button id="btnImportBmps" title="Import one or more BMP sprite files">Import BMPs</button>
+  <div class="filename-wrap">
+    <input id="filenameInput" type="text" value="default.json" aria-label="Game JSON filename" spellcheck="false">
+    <span id="dirtyPill" class="dirty-pill">● Unsaved</span>
+  </div>
+</header>
+
+<div id="errorBanner" class="banner" role="alert">
+  <span id="errorText"></span>
+  <button id="btnDismissError" type="button">Dismiss</button>
+</div>
+
+<div id="warnBanner" class="banner" role="status">
+  <span id="warnText"></span>
+  <button id="btnDismissWarn" type="button">Dismiss</button>
+</div>
+
+<main class="workspace">
+  <aside class="sidebar sidebar-left">
+    <div class="panel-header">
+      <span class="panel-title">Available Levels</span>
+      <span id="availCountBadge" class="badge">0</span>
+    </div>
+    <div class="filter-box">
+      <input id="levelFilter" type="text" placeholder="Filter levels..." aria-label="Filter available levels" spellcheck="false">
+    </div>
+    <div id="availableLevelsList" class="scroll-list"></div>
+  </aside>
+
+  <section class="center-stage">
+    <div class="stage-header">
+      <label class="field-inline">
+        Game name
+        <input id="gameNameInput" type="text" value="default" spellcheck="false">
+      </label>
+      <span id="levelCountBadge" class="badge accent">0 levels</span>
+      <span id="edgeModeBadge" class="badge ok">Single level: wrap</span>
+      <div class="stage-actions">
+        <button id="btnUndo" disabled title="Undo (Cmd/Ctrl+Z)">Undo</button>
+        <button id="btnRedo" disabled title="Redo (Cmd/Ctrl+Shift+Z)">Redo</button>
+      </div>
+    </div>
+
+    <div class="strip-section">
+      <div class="section-label-row">
+        <span class="section-label">Level Progression</span>
+        <span class="section-sub">Right edge → next level · Left edge → previous level (non-initiating cube stacks on top)</span>
+      </div>
+      <div id="progressionStrip" class="progression-strip"></div>
+    </div>
+
+    <div id="seamPanel" class="seam-panel">
+      <div class="section-label-row">
+        <span class="section-label">Transition Seam Preview</span>
+        <span id="seamMeta" class="section-sub">Select a level to inspect adjacent left and right boundaries</span>
+      </div>
+      <div id="seamViewer" class="seam-viewer"></div>
+    </div>
+  </section>
+
+  <aside class="sidebar sidebar-right">
+    <div class="panel-header">
+      <span class="panel-title">Progression Order</span>
+      <span id="orderCountBadge" class="badge">0</span>
+    </div>
+    <div id="orderList" class="scroll-list"></div>
+    <div class="manual-add">
+      <span class="panel-title">Add Level By Name</span>
+      <div class="manual-add-row">
+        <input id="manualLevelInput" type="text" placeholder="e.g. cave" spellcheck="false" aria-label="Level name to add">
+        <button id="btnAddManual" type="button">+ Add</button>
+      </div>
+    </div>
+    <div class="stats-box">
+      <span class="k">Levels</span><span id="statTotal" class="v">0</span>
+      <span class="k">Unique</span><span id="statUnique" class="v">0</span>
+      <span class="k">Loaded JSON</span><span id="statLoadedLevels" class="v">0</span>
+      <span class="k">Loaded BMPs</span><span id="statLoadedBmps" class="v">0</span>
+      <span class="k">Edge mode</span><span id="statEdgeMode" class="v">Wrap</span>
+    </div>
+    <div class="hints-box">
+      Drag cards to reorder · Click prev/next seam preview to navigate · Cmd/Ctrl+S save · Cmd/Ctrl+Z undo · Drop .json or .bmp files anywhere.
+    </div>
+  </aside>
+</main>
+
+<footer class="statusbar">
+  <span>Game: <strong id="statusGameName">default</strong></span>
+  <span>Levels: <strong id="statusLevels">0</strong></span>
+  <span>Loaded JSON: <strong id="statusLoadedJson">0</strong></span>
+  <span>Sprites: <strong id="statusSprites">0</strong></span>
+  <span class="right">Save mode: <strong id="statusSaveMode">Download</strong></span>
+</footer>
+
+<div id="dropOverlay" class="drop-overlay">
+  <div class="drop-overlay-card">
+    Drop .json or .bmp files to load
+    <small>Game JSON opens progression · Level JSON adds to library · BMP adds sprite previews</small>
+  </div>
+</div>
+
+<input id="hiddenGameInput" class="hidden-input" type="file" accept=".json,application/json">
+<input id="hiddenLevelInput" class="hidden-input" type="file" accept=".json,application/json" multiple>
+<input id="hiddenBmpInput" class="hidden-input" type="file" accept=".bmp,image/bmp" multiple>
+
+<script>
+"use strict";
+
+const MATRIX_WIDTH = 64;
+const MATRIX_HEIGHT = 32;
+const MAX_UNDO = 50;
+const SEAM_EDGE_PX = 24;
+
+const hasSavePicker = typeof window.showSaveFilePicker === "function";
+const hasOpenPicker = typeof window.showOpenFilePicker === "function";
+const hasDirPicker = typeof window.showDirectoryPicker === "function";
+
+/* ---------- Pure BMP decoder (reused from level_editor.html) ---------- */
+
+function rgbToHex(r, g, b) {
+  const clampByte = (v) => Math.max(0, Math.min(255, v | 0));
+  return "#" + [clampByte(r), clampByte(g), clampByte(b)]
+    .map((v) => v.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+}
+
+function parseBmp(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  if (bytes.length < 54 || bytes[0] !== 0x42 || bytes[1] !== 0x4d) {
+    throw new Error("Invalid BMP header (missing BM signature or file too small).");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const pixelOffset = view.getUint32(10, true);
+  const dibSize = view.getUint32(14, true);
+  if (dibSize < 40) {
+    throw new Error("Unsupported BMP DIB header size: " + dibSize);
+  }
+  const width = view.getInt32(18, true);
+  const height = view.getInt32(22, true);
+  const planes = view.getUint16(26, true);
+  const bitCount = view.getUint16(28, true);
+  const compression = view.getUint32(30, true);
+  const colorsUsed = view.getUint32(46, true);
+
+  if (width <= 0 || height === 0) {
+    throw new Error("Invalid BMP dimensions: " + width + "x" + height);
+  }
+  if (planes !== 1) {
+    throw new Error("Unsupported BMP plane count: " + planes);
+  }
+  if (bitCount !== 4 && bitCount !== 8) {
+    throw new Error("Unsupported BMP bit depth: " + bitCount + " (expected 4-bit or 8-bit indexed).");
+  }
+  if (compression !== 0) {
+    throw new Error("Unsupported BMP compression: " + compression + " (expected uncompressed BI_RGB).");
+  }
+
+  const maxColors = 1 << bitCount;
+  const numColors = colorsUsed > 0 ? colorsUsed : maxColors;
+  if (numColors < 1 || numColors > maxColors) {
+    throw new Error("Invalid BMP palette size: " + numColors);
+  }
+
+  const paletteOffset = 14 + dibSize;
+  if (paletteOffset + numColors * 4 > pixelOffset || pixelOffset > bytes.length) {
+    throw new Error("Truncated BMP palette or invalid pixel data offset.");
+  }
+
+  const palette = [];
+  for (let i = 0; i < numColors; i++) {
+    const entry = paletteOffset + i * 4;
+    const blue = bytes[entry];
+    const green = bytes[entry + 1];
+    const red = bytes[entry + 2];
+    palette.push(i === 0 ? "#000000" : rgbToHex(red, green, blue));
+  }
+
+  const topDown = height < 0;
+  const absHeight = topDown ? -height : height;
+  const rowStride = bitCount === 8
+    ? (width + 3) & ~3
+    : (((width + 1) >> 1) + 3) & ~3;
+
+  if (pixelOffset + rowStride * absHeight > bytes.length) {
+    throw new Error("Truncated BMP pixel data.");
+  }
+
+  const pixels = new Uint8Array(width * absHeight);
+  for (let fileRow = 0; fileRow < absHeight; fileRow++) {
+    const dstRow = topDown ? fileRow : (absHeight - 1 - fileRow);
+    const src = pixelOffset + fileRow * rowStride;
+    const dst = dstRow * width;
+    if (bitCount === 8) {
+      for (let col = 0; col < width; col++) {
+        const val = bytes[src + col];
+        if (val >= numColors) {
+          throw new Error("BMP pixel index " + val + " out of palette range (0.." + (numColors - 1) + ").");
+        }
+        pixels[dst + col] = val;
+      }
+    } else {
+      for (let col = 0; col < width; col++) {
+        const b = bytes[src + (col >> 1)];
+        const val = (col & 1) === 0 ? (b >> 4) : (b & 0x0f);
+        if (val >= numColors) {
+          throw new Error("BMP pixel index " + val + " out of palette range (0.." + (numColors - 1) + ").");
+        }
+        pixels[dst + col] = val;
+      }
+    }
+  }
+
+  return { width, height: absHeight, palette, pixels };
+}
+
+/* ---------- Pure Level & Game JSON codecs ---------- */
+
+function isValidBasename(name) {
+  return (
+    typeof name === "string" &&
+    name.length > 0 &&
+    !name.includes("/") &&
+    !name.includes("\\") &&
+    !name.includes("..")
+  );
+}
+
+function isValidLevelName(name) {
+  return isValidBasename(name) && !name.endsWith(".json");
+}
+
+function isStrictInt(value) {
+  return typeof value === "number" && Number.isInteger(value);
+}
+
+function parseLevelJson(text) {
+  const data = JSON.parse(text);
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Level JSON root must be an object.");
+  }
+  for (const field of ["name", "sky", "background", "foreground", "spawn_points"]) {
+    if (!(field in data)) {
+      throw new Error("Missing required level field: " + JSON.stringify(field));
+    }
+  }
+  if (typeof data.name !== "string" || !data.name) {
+    throw new Error("Level field 'name' must be a non-empty string.");
+  }
+  if (!isValidBasename(data.sky)) {
+    throw new Error("Invalid sky sprite name: " + JSON.stringify(data.sky));
+  }
+
+  const parseLayer = (raw, fieldName) => {
+    if (!Array.isArray(raw)) {
+      throw new Error("Level field '" + fieldName + "' must be an array.");
+    }
+    return raw.map((entry, idx) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        throw new Error(fieldName + "[" + idx + "] must be an object.");
+      }
+      if (!("sprite" in entry) || !("x" in entry) || !("y" in entry)) {
+        throw new Error(fieldName + "[" + idx + "] must contain sprite, x, and y.");
+      }
+      if (!isValidBasename(entry.sprite)) {
+        throw new Error("Invalid sprite name in " + fieldName + "[" + idx + "]: " + JSON.stringify(entry.sprite));
+      }
+      if (!isStrictInt(entry.x) || !isStrictInt(entry.y)) {
+        throw new Error("Coordinates in " + fieldName + "[" + idx + "] must be integers.");
+      }
+      return { sprite: entry.sprite, x: entry.x, y: entry.y };
+    });
+  };
+
+  if (!Array.isArray(data.spawn_points) || data.spawn_points.length < 2) {
+    throw new Error("Level field 'spawn_points' must contain at least 2 [x, y] pairs.");
+  }
+  const spawnPoints = data.spawn_points.map((pair, idx) => {
+    if (!Array.isArray(pair) || pair.length !== 2 || !isStrictInt(pair[0]) || !isStrictInt(pair[1])) {
+      throw new Error("spawn_points[" + idx + "] must be an [x, y] integer pair.");
+    }
+    return [pair[0], pair[1]];
+  });
+
+  return {
+    name: data.name,
+    sky: data.sky,
+    background: parseLayer(data.background, "background"),
+    foreground: parseLayer(data.foreground, "foreground"),
+    spawn_points: spawnPoints,
+  };
+}
+
+function isGameJsonCandidate(obj) {
+  return Boolean(
+    obj &&
+    typeof obj === "object" &&
+    !Array.isArray(obj) &&
+    Array.isArray(obj.levels) &&
+    !("background" in obj) &&
+    !("foreground" in obj)
+  );
+}
+
+function isLevelJsonCandidate(obj) {
+  return Boolean(
+    obj &&
+    typeof obj === "object" &&
+    !Array.isArray(obj) &&
+    "sky" in obj &&
+    "background" in obj &&
+    "foreground" in obj
+  );
+}
+
+function parseGameJson(text) {
+  const data = JSON.parse(text);
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Game JSON root must be an object.");
+  }
+  if (typeof data.name !== "string" || !data.name) {
+    throw new Error("Game 'name' must be a non-empty string.");
+  }
+  if (!Array.isArray(data.levels) || data.levels.length < 1) {
+    throw new Error("Game 'levels' must be a non-empty array.");
+  }
+  const levels = data.levels.map((entry, idx) => {
+    if (!isValidLevelName(entry)) {
+      throw new Error("Invalid level name at levels[" + idx + "]: " + JSON.stringify(entry));
+    }
+    return entry;
+  });
+  return { name: data.name, levels };
+}
+
+function serializeGameJson(game) {
+  if (!game || typeof game !== "object") {
+    throw new Error("Game definition must be an object.");
+  }
+  if (typeof game.name !== "string" || !game.name.trim()) {
+    throw new Error("Game 'name' must be a non-empty string.");
+  }
+  if (!Array.isArray(game.levels) || game.levels.length < 1) {
+    throw new Error("Game 'levels' must contain at least one level before saving.");
+  }
+  for (let i = 0; i < game.levels.length; i++) {
+    if (!isValidLevelName(game.levels[i])) {
+      throw new Error("Invalid level name at levels[" + i + "]: " + JSON.stringify(game.levels[i]));
+    }
+  }
+  const levelLines = game.levels.map((name) => "    " + JSON.stringify(name));
+  return [
+    "{",
+    "  \"name\": " + JSON.stringify(game.name.trim()) + ",",
+    "  \"levels\": [",
+    levelLines.join(",\n"),
+    "  ]",
+    "}",
+    "",
+  ].join("\n");
+}
+
+function cloneGame(game) {
+  return { name: game.name, levels: game.levels.slice() };
+}
+
+function stripJsonExtension(filename) {
+  return filename.toLowerCase().endsWith(".json") ? filename.slice(0, -5) : filename;
+}
+
+function isAppleDouble(name) {
+  return typeof name === "string" && name.startsWith("._");
+}
+
+/* ---------- Sprite canvas builder ---------- */
+
+function buildSpriteCanvas(bmp) {
+  const canvas = document.createElement("canvas");
+  canvas.width = bmp.width;
+  canvas.height = bmp.height;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(bmp.width, bmp.height);
+  const rgbPalette = bmp.palette.map((hex) => [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ]);
+  for (let i = 0; i < bmp.pixels.length; i++) {
+    const idx = bmp.pixels[i];
+    const base = i * 4;
+    if (idx === 0) {
+      img.data[base] = 0;
+      img.data[base + 1] = 0;
+      img.data[base + 2] = 0;
+      img.data[base + 3] = 0;
+    } else {
+      const rgb = rgbPalette[idx];
+      img.data[base] = rgb[0];
+      img.data[base + 1] = rgb[1];
+      img.data[base + 2] = rgb[2];
+      img.data[base + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+function buildOpaqueSkyCanvas(bmp) {
+  const canvas = document.createElement("canvas");
+  canvas.width = bmp.width;
+  canvas.height = bmp.height;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(bmp.width, bmp.height);
+  const rgbPalette = bmp.palette.map((hex) => [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ]);
+  for (let i = 0; i < bmp.pixels.length; i++) {
+    const rgb = rgbPalette[bmp.pixels[i]];
+    const base = i * 4;
+    img.data[base] = rgb[0];
+    img.data[base + 1] = rgb[1];
+    img.data[base + 2] = rgb[2];
+    img.data[base + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+function renderLevelComposite(levelName) {
+  const off = document.createElement("canvas");
+  off.width = MATRIX_WIDTH;
+  off.height = MATRIX_HEIGHT;
+  const ctx = off.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+
+  const entry = state.levelsLibrary.get(levelName);
+  if (!entry) {
+    ctx.fillStyle = "#191512";
+    ctx.fillRect(0, 0, MATRIX_WIDTH, MATRIX_HEIGHT);
+    ctx.strokeStyle = "rgba(229, 181, 103, 0.4)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, 0.5, MATRIX_WIDTH - 1, MATRIX_HEIGHT - 1);
+    return { canvas: off, missingLevel: true, missingSprites: [] };
+  }
+
+  const missingSprites = [];
+  const seenMissing = new Set();
+  const markMissing = (name) => {
+    if (!seenMissing.has(name)) {
+      seenMissing.add(name);
+      missingSprites.push(name);
+    }
+  };
+
+  ctx.fillStyle = "#0b0d12";
+  ctx.fillRect(0, 0, MATRIX_WIDTH, MATRIX_HEIGHT);
+
+  const skyRec = state.sprites.get(entry.sky);
+  if (skyRec) {
+    ctx.drawImage(skyRec.opaqueCanvas, 0, 0);
+  } else {
+    markMissing(entry.sky);
+  }
+
+  for (const p of entry.background) {
+    const rec = state.sprites.get(p.sprite);
+    if (rec) {
+      ctx.drawImage(rec.canvas, p.x, p.y);
+    } else {
+      markMissing(p.sprite);
+    }
+  }
+
+  for (const p of entry.foreground) {
+    const rec = state.sprites.get(p.sprite);
+    if (rec) {
+      ctx.drawImage(rec.canvas, p.x, p.y);
+    } else {
+      markMissing(p.sprite);
+    }
+  }
+
+  return { canvas: off, missingLevel: false, missingSprites };
+}
+
+/* ---------- State ---------- */
+
+const state = {
+  game: { name: "default", levels: ["forest"] },
+  filename: "default.json",
+  fileHandle: null,
+  dirty: false,
+  selectedIndex: 0,
+  levelsLibrary: new Map(), // key: level basename (without .json) -> parsed Level
+  sprites: new Map(),       // key: sprite basename (e.g. "pine_tree.bmp") -> { name, width, height, canvas, opaqueCanvas }
+  undoStack: [],
+  redoStack: [],
+  levelFilter: "",
+  dragFromIndex: null,
+  errorMsg: "",
+  extraWarnMsg: "",
+  warnDismissed: false,
+  lastComputedWarn: "",
+};
+
+/* ---------- DOM references ---------- */
+
+const el = {
+  btnNew: document.getElementById("btnNew"),
+  btnOpenGame: document.getElementById("btnOpenGame"),
+  btnSave: document.getElementById("btnSave"),
+  btnSaveAs: document.getElementById("btnSaveAs"),
+  btnLoadLevelsFolder: document.getElementById("btnLoadLevelsFolder"),
+  btnImportLevels: document.getElementById("btnImportLevels"),
+  btnLoadSpritesFolder: document.getElementById("btnLoadSpritesFolder"),
+  btnImportBmps: document.getElementById("btnImportBmps"),
+  filenameInput: document.getElementById("filenameInput"),
+  dirtyPill: document.getElementById("dirtyPill"),
+  errorBanner: document.getElementById("errorBanner"),
+  errorText: document.getElementById("errorText"),
+  btnDismissError: document.getElementById("btnDismissError"),
+  warnBanner: document.getElementById("warnBanner"),
+  warnText: document.getElementById("warnText"),
+  btnDismissWarn: document.getElementById("btnDismissWarn"),
+  availCountBadge: document.getElementById("availCountBadge"),
+  levelFilter: document.getElementById("levelFilter"),
+  availableLevelsList: document.getElementById("availableLevelsList"),
+  gameNameInput: document.getElementById("gameNameInput"),
+  levelCountBadge: document.getElementById("levelCountBadge"),
+  edgeModeBadge: document.getElementById("edgeModeBadge"),
+  btnUndo: document.getElementById("btnUndo"),
+  btnRedo: document.getElementById("btnRedo"),
+  progressionStrip: document.getElementById("progressionStrip"),
+  seamMeta: document.getElementById("seamMeta"),
+  seamViewer: document.getElementById("seamViewer"),
+  orderCountBadge: document.getElementById("orderCountBadge"),
+  orderList: document.getElementById("orderList"),
+  manualLevelInput: document.getElementById("manualLevelInput"),
+  btnAddManual: document.getElementById("btnAddManual"),
+  statTotal: document.getElementById("statTotal"),
+  statUnique: document.getElementById("statUnique"),
+  statLoadedLevels: document.getElementById("statLoadedLevels"),
+  statLoadedBmps: document.getElementById("statLoadedBmps"),
+  statEdgeMode: document.getElementById("statEdgeMode"),
+  statusGameName: document.getElementById("statusGameName"),
+  statusLevels: document.getElementById("statusLevels"),
+  statusLoadedJson: document.getElementById("statusLoadedJson"),
+  statusSprites: document.getElementById("statusSprites"),
+  statusSaveMode: document.getElementById("statusSaveMode"),
+  dropOverlay: document.getElementById("dropOverlay"),
+  hiddenGameInput: document.getElementById("hiddenGameInput"),
+  hiddenLevelInput: document.getElementById("hiddenLevelInput"),
+  hiddenBmpInput: document.getElementById("hiddenBmpInput"),
+};
+
+el.statusSaveMode.textContent = hasSavePicker ? "Picker" : "Download";
+if (!hasDirPicker) {
+  el.btnLoadLevelsFolder.disabled = true;
+  el.btnLoadLevelsFolder.title = "Directory picker unavailable in this browser; use Import Levels instead";
+  el.btnLoadSpritesFolder.disabled = true;
+  el.btnLoadSpritesFolder.title = "Directory picker unavailable in this browser; use Import BMPs instead";
+}
+
+/* ---------- Banners ---------- */
+
+function showError(msg) {
+  state.errorMsg = msg;
+  el.errorText.textContent = msg;
+  el.errorBanner.className = "banner error";
+}
+
+function clearError() {
+  state.errorMsg = "";
+  el.errorText.textContent = "";
+  el.errorBanner.className = "banner";
+}
+
+function getWarningMessage() {
+  const parts = [];
+  if (state.extraWarnMsg) parts.push(state.extraWarnMsg);
+  const missingLevels = [];
+  const missingSprites = new Set();
+  const seenLevels = new Set();
+  for (const name of state.game.levels) {
+    if (!state.levelsLibrary.has(name)) {
+      if (!seenLevels.has(name)) {
+        seenLevels.add(name);
+        missingLevels.push(name);
+      }
+    } else if (state.sprites.size > 0) {
+      const lvl = state.levelsLibrary.get(name);
+      if (!state.sprites.has(lvl.sky)) missingSprites.add(lvl.sky);
+      for (const p of lvl.background) {
+        if (!state.sprites.has(p.sprite)) missingSprites.add(p.sprite);
+      }
+      for (const p of lvl.foreground) {
+        if (!state.sprites.has(p.sprite)) missingSprites.add(p.sprite);
+      }
+    }
+  }
+  if (missingLevels.length > 0) {
+    parts.push("Unloaded level JSONs referenced: " + missingLevels.join(", "));
+  }
+  if (missingSprites.size > 0) {
+    parts.push("Missing BMP sprites for previews: " + Array.from(missingSprites).sort().join(", "));
+  }
+  return parts.join(" | ");
+}
+
+function syncWarnings() {
+  const msg = getWarningMessage();
+  if (msg !== state.lastComputedWarn) {
+    state.warnDismissed = false;
+    state.lastComputedWarn = msg;
+  }
+  if (msg && !state.warnDismissed) {
+    el.warnText.textContent = msg;
+    el.warnBanner.className = "banner warn";
+  } else {
+    el.warnText.textContent = "";
+    el.warnBanner.className = "banner";
+  }
+}
+
+/* ---------- History ---------- */
+
+function clampSelectedIndex() {
+  if (state.game.levels.length === 0) {
+    state.selectedIndex = -1;
+  } else if (state.selectedIndex < 0) {
+    state.selectedIndex = 0;
+  } else if (state.selectedIndex >= state.game.levels.length) {
+    state.selectedIndex = state.game.levels.length - 1;
+  }
+}
+
+function recordChange(mutator) {
+  const before = cloneGame(state.game);
+  const beforeSel = state.selectedIndex;
+  mutator();
+  clampSelectedIndex();
+  state.undoStack.push({ game: before, selectedIndex: beforeSel });
+  if (state.undoStack.length > MAX_UNDO) {
+    state.undoStack.shift();
+  }
+  state.redoStack.length = 0;
+  state.dirty = true;
+  clearError();
+  renderAll();
+}
+
+function undo() {
+  if (state.undoStack.length === 0) return;
+  state.redoStack.push({ game: cloneGame(state.game), selectedIndex: state.selectedIndex });
+  const prev = state.undoStack.pop();
+  state.game = prev.game;
+  state.selectedIndex = prev.selectedIndex;
+  clampSelectedIndex();
+  state.dirty = true;
+  renderAll();
+}
+
+function redo() {
+  if (state.redoStack.length === 0) return;
+  state.undoStack.push({ game: cloneGame(state.game), selectedIndex: state.selectedIndex });
+  const next = state.redoStack.pop();
+  state.game = next.game;
+  state.selectedIndex = next.selectedIndex;
+  clampSelectedIndex();
+  state.dirty = true;
+  renderAll();
+}
+
+/* ---------- Progression mutations ---------- */
+
+function appendLevel(name) {
+  if (!isValidLevelName(name)) {
+    showError("Invalid level name: " + JSON.stringify(name) + " (use plain basename without .json or slashes).");
+    return;
+  }
+  recordChange(() => {
+    state.game.levels.push(name);
+    state.selectedIndex = state.game.levels.length - 1;
+  });
+}
+
+function moveLevel(fromIdx, toIdx) {
+  if (fromIdx === toIdx) return;
+  if (fromIdx < 0 || fromIdx >= state.game.levels.length) return;
+  if (toIdx < 0 || toIdx >= state.game.levels.length) return;
+  recordChange(() => {
+    const [item] = state.game.levels.splice(fromIdx, 1);
+    state.game.levels.splice(toIdx, 0, item);
+    state.selectedIndex = toIdx;
+  });
+}
+
+function duplicateLevelAt(idx) {
+  if (idx < 0 || idx >= state.game.levels.length) return;
+  recordChange(() => {
+    const name = state.game.levels[idx];
+    state.game.levels.splice(idx + 1, 0, name);
+    state.selectedIndex = idx + 1;
+  });
+}
+
+function removeLevelAt(idx) {
+  if (idx < 0 || idx >= state.game.levels.length) return;
+  recordChange(() => {
+    state.game.levels.splice(idx, 1);
+    if (state.selectedIndex >= state.game.levels.length) {
+      state.selectedIndex = state.game.levels.length - 1;
+    }
+  });
+}
+
+/* ---------- Rendering ---------- */
+
+function drawPlaceholderText(ctx, w, h, line1, line2, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(line1, w / 2, line2 ? h / 2 - 6 : h / 2);
+  if (line2) {
+    ctx.fillStyle = "#8f96a3";
+    ctx.font = "10px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(line2, w / 2, h / 2 + 8);
+  }
+  ctx.restore();
+}
+
+function renderAvailableLevels() {
+  const filter = state.levelFilter.trim().toLowerCase();
+  const keys = Array.from(state.levelsLibrary.keys()).sort();
+  el.availCountBadge.textContent = String(keys.length);
+  el.availableLevelsList.innerHTML = "";
+
+  const filtered = filter ? keys.filter((k) => k.toLowerCase().includes(filter)) : keys;
+  if (filtered.length === 0) {
+    const note = document.createElement("div");
+    note.className = "empty-note";
+    note.textContent = keys.length === 0
+      ? "Load an assets/levels folder or import *.json level files to browse and add them."
+      : "No loaded levels match filter.";
+    el.availableLevelsList.appendChild(note);
+    return;
+  }
+
+  for (const key of filtered) {
+    const lvl = state.levelsLibrary.get(key);
+    const card = document.createElement("div");
+    card.className = "avail-card";
+
+    const thumb = document.createElement("canvas");
+    thumb.className = "avail-thumb";
+    thumb.width = MATRIX_WIDTH;
+    thumb.height = MATRIX_HEIGHT;
+    const comp = renderLevelComposite(key);
+    const tctx = thumb.getContext("2d");
+    tctx.imageSmoothingEnabled = false;
+    tctx.drawImage(comp.canvas, 0, 0);
+    if (state.sprites.size === 0) {
+      drawPlaceholderText(tctx, MATRIX_WIDTH, MATRIX_HEIGHT, "NO BMP", "", "#8f96a3");
+    }
+
+    const meta = document.createElement("div");
+    meta.className = "avail-meta";
+    const nameEl = document.createElement("div");
+    nameEl.className = "avail-name";
+    nameEl.textContent = key;
+    nameEl.title = key;
+    const subEl = document.createElement("div");
+    subEl.className = "avail-sub";
+    subEl.textContent = `BG ${lvl.background.length} · FG ${lvl.foreground.length}`;
+    meta.appendChild(nameEl);
+    meta.appendChild(subEl);
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "+ Add";
+    btn.title = "Append " + key + " to progression";
+    btn.addEventListener("click", () => appendLevel(key));
+
+    card.appendChild(thumb);
+    card.appendChild(meta);
+    card.appendChild(btn);
+    el.availableLevelsList.appendChild(card);
+  }
+}
+
+function makeLoopPill(arrow, caption, targetName, targetIndex) {
+  const pill = document.createElement("button");
+  pill.type = "button";
+  pill.className = "loop-pill";
+  pill.title = "Jump to #" + (targetIndex + 1) + " " + targetName;
+  const arr = document.createElement("span");
+  arr.className = "loop-arrow";
+  arr.textContent = arrow;
+  const cap = document.createElement("span");
+  cap.textContent = caption;
+  const tgt = document.createElement("span");
+  tgt.className = "loop-target";
+  tgt.textContent = "#" + (targetIndex + 1) + " " + targetName;
+  pill.appendChild(arr);
+  pill.appendChild(cap);
+  pill.appendChild(tgt);
+  pill.addEventListener("click", () => {
+    state.selectedIndex = targetIndex;
+    renderAll();
+  });
+  return pill;
+}
+
+function renderProgressionStrip() {
+  const levels = state.game.levels;
+  el.progressionStrip.innerHTML = "";
+
+  if (levels.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-note";
+    empty.style.margin = "auto";
+    empty.style.maxWidth = "340px";
+    empty.textContent = "Progression is empty. Add levels from the left sidebar or type a level name on the right.";
+    el.progressionStrip.appendChild(empty);
+    return;
+  }
+
+  const isLoop = levels.length > 1;
+  if (isLoop) {
+    el.progressionStrip.appendChild(
+      makeLoopPill("↺", "Left loops", levels[levels.length - 1], levels.length - 1)
+    );
+  }
+
+  levels.forEach((name, idx) => {
+    if (idx > 0) {
+      const conn = document.createElement("div");
+      conn.className = "connector";
+      conn.innerHTML = "⇄<span>L / R</span>";
+      el.progressionStrip.appendChild(conn);
+    }
+
+    const comp = renderLevelComposite(name);
+    const card = document.createElement("div");
+    card.className = "prog-card";
+    if (idx === state.selectedIndex) card.classList.add("active");
+    if (comp.missingLevel) card.classList.add("missing");
+    card.draggable = true;
+    card.dataset.index = String(idx);
+
+    card.addEventListener("click", () => {
+      if (state.selectedIndex !== idx) {
+        state.selectedIndex = idx;
+        renderAll();
+      }
+    });
+
+    card.addEventListener("dragstart", (ev) => {
+      state.dragFromIndex = idx;
+      card.classList.add("dragging");
+      if (ev.dataTransfer) {
+        ev.dataTransfer.effectAllowed = "move";
+        ev.dataTransfer.setData("text/plain", String(idx));
+      }
+    });
+
+    card.addEventListener("dragend", () => {
+      state.dragFromIndex = null;
+      card.classList.remove("dragging");
+      for (const other of el.progressionStrip.querySelectorAll(".drag-over")) {
+        other.classList.remove("drag-over");
+      }
+    });
+
+    card.addEventListener("dragover", (ev) => {
+      if (state.dragFromIndex === null || state.dragFromIndex === idx) return;
+      ev.preventDefault();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+      card.classList.add("drag-over");
+    });
+
+    card.addEventListener("dragleave", () => {
+      card.classList.remove("drag-over");
+    });
+
+    card.addEventListener("drop", (ev) => {
+      if (state.dragFromIndex === null) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      card.classList.remove("drag-over");
+      const from = state.dragFromIndex;
+      state.dragFromIndex = null;
+      moveLevel(from, idx);
+    });
+
+    const top = document.createElement("div");
+    top.className = "prog-card-top";
+    const badges = document.createElement("div");
+    badges.className = "prog-badges";
+    const numBadge = document.createElement("span");
+    numBadge.className = "badge";
+    numBadge.textContent = "#" + (idx + 1);
+    badges.appendChild(numBadge);
+    if (idx === 0) {
+      const startBadge = document.createElement("span");
+      startBadge.className = "badge ok";
+      startBadge.textContent = "Start";
+      badges.appendChild(startBadge);
+    }
+    top.appendChild(badges);
+    if (comp.missingLevel) {
+      const missBadge = document.createElement("span");
+      missBadge.className = "badge warn";
+      missBadge.textContent = "Missing";
+      top.appendChild(missBadge);
+    }
+
+    const wrap = document.createElement("div");
+    wrap.className = "prog-canvas-wrap";
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(comp.canvas, 0, 0, 128, 64);
+    if (comp.missingLevel) {
+      drawPlaceholderText(ctx, 128, 64, "JSON NOT LOADED", name, "#e5b567");
+    } else if (state.sprites.size === 0) {
+      drawPlaceholderText(ctx, 128, 64, name, "Load BMPs for preview", "#b7d2ff");
+    }
+    wrap.appendChild(canvas);
+
+    const nameEl = document.createElement("div");
+    nameEl.className = "prog-name";
+    nameEl.textContent = name;
+    nameEl.title = name;
+
+    const sub = document.createElement("div");
+    sub.className = "prog-sub";
+    if (comp.missingLevel) {
+      sub.classList.add("warn");
+      sub.textContent = "Drop " + name + ".json";
+    } else if (comp.missingSprites.length > 0 && state.sprites.size > 0) {
+      sub.classList.add("warn");
+      sub.textContent = comp.missingSprites.length + " missing sprite(s)";
+    } else if (!comp.missingLevel) {
+      const lvl = state.levelsLibrary.get(name);
+      sub.textContent = `BG ${lvl.background.length} · FG ${lvl.foreground.length}`;
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "prog-actions";
+
+    const btnLeft = document.createElement("button");
+    btnLeft.type = "button";
+    btnLeft.textContent = "←";
+    btnLeft.title = "Move earlier";
+    btnLeft.disabled = idx === 0;
+    btnLeft.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      moveLevel(idx, idx - 1);
+    });
+
+    const btnRight = document.createElement("button");
+    btnRight.type = "button";
+    btnRight.textContent = "→";
+    btnRight.title = "Move later";
+    btnRight.disabled = idx === levels.length - 1;
+    btnRight.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      moveLevel(idx, idx + 1);
+    });
+
+    const btnDup = document.createElement("button");
+    btnDup.type = "button";
+    btnDup.textContent = "Dup";
+    btnDup.title = "Duplicate after this slot";
+    btnDup.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      duplicateLevelAt(idx);
+    });
+
+    const btnDel = document.createElement("button");
+    btnDel.type = "button";
+    btnDel.className = "danger";
+    btnDel.textContent = "×";
+    btnDel.title = "Remove from progression";
+    btnDel.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      removeLevelAt(idx);
+    });
+
+    actions.appendChild(btnLeft);
+    actions.appendChild(btnRight);
+    actions.appendChild(btnDup);
+    actions.appendChild(btnDel);
+
+    card.appendChild(top);
+    card.appendChild(wrap);
+    card.appendChild(nameEl);
+    card.appendChild(sub);
+    card.appendChild(actions);
+    el.progressionStrip.appendChild(card);
+  });
+
+  if (isLoop) {
+    el.progressionStrip.appendChild(
+      makeLoopPill("↻", "Right loops", levels[0], 0)
+    );
+  }
+}
+
+function makeSeamCanvas(levelName, srcX, srcW, scale, isCenter) {
+  const box = document.createElement("div");
+  box.className = isCenter ? "seam-canvas-box center" : "seam-canvas-box";
+  const c = document.createElement("canvas");
+  c.width = srcW * scale;
+  c.height = MATRIX_HEIGHT * scale;
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  const comp = renderLevelComposite(levelName);
+  ctx.drawImage(comp.canvas, srcX, 0, srcW, MATRIX_HEIGHT, 0, 0, c.width, c.height);
+  if (comp.missingLevel) {
+    drawPlaceholderText(ctx, c.width, c.height, "MISSING", levelName, "#e5b567");
+  } else if (state.sprites.size === 0) {
+    drawPlaceholderText(ctx, c.width, c.height, isCenter ? levelName : "...", isCenter ? "Load BMPs" : "", "#8f96a3");
+  }
+  box.appendChild(c);
+  return box;
+}
+
+function renderSeamPreview() {
+  const levels = state.game.levels;
+  el.seamViewer.innerHTML = "";
+  if (levels.length === 0 || state.selectedIndex < 0) {
+    el.seamMeta.textContent = "Add a level to inspect adjacent edges";
+    const note = document.createElement("div");
+    note.className = "empty-note";
+    note.textContent = "No level selected.";
+    el.seamViewer.appendChild(note);
+    return;
+  }
+
+  const n = levels.length;
+  const curIdx = state.selectedIndex;
+  const prevIdx = (curIdx - 1 + n) % n;
+  const nextIdx = (curIdx + 1) % n;
+  const curName = levels[curIdx];
+  const prevName = levels[prevIdx];
+  const nextName = levels[nextIdx];
+  const scale = 3;
+
+  el.seamMeta.textContent = n === 1
+    ? "Single level wraps right edge back into its own left edge"
+    : `#${prevIdx + 1} ${prevName} ← [#${curIdx + 1} ${curName}] → #${nextIdx + 1} ${nextName}`;
+
+  const prevSlot = document.createElement("div");
+  prevSlot.className = n > 1 ? "seam-slot clickable" : "seam-slot";
+  prevSlot.appendChild(makeSeamCanvas(prevName, MATRIX_WIDTH - SEAM_EDGE_PX, SEAM_EDGE_PX, scale, false));
+  const prevLbl = document.createElement("div");
+  prevLbl.className = "seam-label";
+  prevLbl.textContent = `← #${prevIdx + 1} ${prevName} (R)`;
+  prevSlot.appendChild(prevLbl);
+  if (n > 1) {
+    prevSlot.addEventListener("click", () => {
+      state.selectedIndex = prevIdx;
+      renderAll();
+    });
+  }
+
+  const divL = document.createElement("div");
+  divL.className = "seam-divider";
+
+  const curSlot = document.createElement("div");
+  curSlot.className = "seam-slot";
+  curSlot.appendChild(makeSeamCanvas(curName, 0, MATRIX_WIDTH, scale, true));
+  const curLbl = document.createElement("div");
+  curLbl.className = "seam-label";
+  curLbl.innerHTML = `<strong>#${curIdx + 1} ${curName.replace(/</g, "&lt;")}</strong>`;
+  curSlot.appendChild(curLbl);
+
+  const divR = document.createElement("div");
+  divR.className = "seam-divider";
+
+  const nextSlot = document.createElement("div");
+  nextSlot.className = n > 1 ? "seam-slot clickable" : "seam-slot";
+  nextSlot.appendChild(makeSeamCanvas(nextName, 0, SEAM_EDGE_PX, scale, false));
+  const nextLbl = document.createElement("div");
+  nextLbl.className = "seam-label";
+  nextLbl.textContent = `#${nextIdx + 1} ${nextName} (L) →`;
+  nextSlot.appendChild(nextLbl);
+  if (n > 1) {
+    nextSlot.addEventListener("click", () => {
+      state.selectedIndex = nextIdx;
+      renderAll();
+    });
+  }
+
+  el.seamViewer.appendChild(prevSlot);
+  el.seamViewer.appendChild(divL);
+  el.seamViewer.appendChild(curSlot);
+  el.seamViewer.appendChild(divR);
+  el.seamViewer.appendChild(nextSlot);
+}
+
+function renderOrderList() {
+  const levels = state.game.levels;
+  el.orderCountBadge.textContent = String(levels.length);
+  el.orderList.innerHTML = "";
+
+  if (levels.length === 0) {
+    const note = document.createElement("div");
+    note.className = "empty-note";
+    note.textContent = "Empty progression.";
+    el.orderList.appendChild(note);
+    return;
+  }
+
+  levels.forEach((name, idx) => {
+    const row = document.createElement("div");
+    row.className = "order-row";
+    if (idx === state.selectedIndex) row.classList.add("active");
+    if (!state.levelsLibrary.has(name)) row.classList.add("missing");
+    row.addEventListener("click", () => {
+      state.selectedIndex = idx;
+      renderAll();
+    });
+
+    const num = document.createElement("span");
+    num.className = "order-idx";
+    num.textContent = String(idx + 1);
+
+    const lbl = document.createElement("span");
+    lbl.className = "order-name";
+    lbl.textContent = name;
+    lbl.title = name;
+
+    const btnUp = document.createElement("button");
+    btnUp.type = "button";
+    btnUp.textContent = "↑";
+    btnUp.disabled = idx === 0;
+    btnUp.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      moveLevel(idx, idx - 1);
+    });
+
+    const btnDown = document.createElement("button");
+    btnDown.type = "button";
+    btnDown.textContent = "↓";
+    btnDown.disabled = idx === levels.length - 1;
+    btnDown.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      moveLevel(idx, idx + 1);
+    });
+
+    const btnDel = document.createElement("button");
+    btnDel.type = "button";
+    btnDel.className = "danger";
+    btnDel.textContent = "×";
+    btnDel.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      removeLevelAt(idx);
+    });
+
+    row.appendChild(num);
+    row.appendChild(lbl);
+    row.appendChild(btnUp);
+    row.appendChild(btnDown);
+    row.appendChild(btnDel);
+    el.orderList.appendChild(row);
+  });
+}
+
+function renderChrome() {
+  const n = state.game.levels.length;
+  const unique = new Set(state.game.levels).size;
+  const isLoop = n > 1;
+
+  if (document.activeElement !== el.gameNameInput) {
+    el.gameNameInput.value = state.game.name;
+  }
+  if (document.activeElement !== el.filenameInput) {
+    el.filenameInput.value = state.filename;
+  }
+
+  el.dirtyPill.classList.toggle("visible", state.dirty);
+  el.btnUndo.disabled = state.undoStack.length === 0;
+  el.btnRedo.disabled = state.redoStack.length === 0;
+
+  el.levelCountBadge.textContent = n === 1 ? "1 level" : n + " levels";
+  el.edgeModeBadge.textContent = isLoop ? "Loop: last ↔ first" : (n === 1 ? "Single level: wrap" : "Empty");
+  el.edgeModeBadge.className = isLoop ? "badge ok" : (n === 1 ? "badge" : "badge warn");
+
+  el.statTotal.textContent = String(n);
+  el.statUnique.textContent = String(unique);
+  el.statLoadedLevels.textContent = String(state.levelsLibrary.size);
+  el.statLoadedBmps.textContent = String(state.sprites.size);
+  el.statEdgeMode.textContent = isLoop ? "Loop" : (n === 1 ? "Wrap" : "-");
+
+  el.statusGameName.textContent = state.game.name || "(unnamed)";
+  el.statusLevels.textContent = String(n);
+  el.statusLoadedJson.textContent = String(state.levelsLibrary.size);
+  el.statusSprites.textContent = String(state.sprites.size);
+}
+
+function renderAll() {
+  clampSelectedIndex();
+  renderChrome();
+  renderAvailableLevels();
+  renderProgressionStrip();
+  renderSeamPreview();
+  renderOrderList();
+  syncWarnings();
+}
+
+/* ---------- File loading & saving ---------- */
+
+async function loadBmpFiles(fileList) {
+  clearError();
+  let loaded = 0;
+  let skipped = 0;
+  const failures = [];
+  for (const file of fileList) {
+    if (isAppleDouble(file.name) || !file.name.toLowerCase().endsWith(".bmp")) {
+      skipped++;
+      continue;
+    }
+    try {
+      const buf = await file.arrayBuffer();
+      const bmp = parseBmp(buf);
+      state.sprites.set(file.name, {
+        name: file.name,
+        width: bmp.width,
+        height: bmp.height,
+        canvas: buildSpriteCanvas(bmp),
+        opaqueCanvas: buildOpaqueSkyCanvas(bmp),
+      });
+      loaded++;
+    } catch (err) {
+      failures.push(file.name + ": " + err.message);
+    }
+  }
+  state.extraWarnMsg = failures.length > 0 ? "BMP load error(s): " + failures.join("; ") : "";
+  if (loaded === 0 && failures.length > 0) {
+    showError("Failed to load BMPs: " + failures.join("; "));
+  }
+  renderAll();
+  return { loaded, skipped, failures };
+}
+
+function registerLevelFromText(filename, text) {
+  const level = parseLevelJson(text);
+  const key = stripJsonExtension(filename);
+  if (!isValidLevelName(key)) {
+    throw new Error("Invalid level filename: " + JSON.stringify(filename));
+  }
+  state.levelsLibrary.set(key, level);
+  return key;
+}
+
+async function loadLevelFiles(fileList) {
+  clearError();
+  let loaded = 0;
+  const failures = [];
+  for (const file of fileList) {
+    if (isAppleDouble(file.name) || !file.name.toLowerCase().endsWith(".json")) {
+      continue;
+    }
+    try {
+      const text = await file.text();
+      registerLevelFromText(file.name, text);
+      loaded++;
+    } catch (err) {
+      failures.push(file.name + ": " + err.message);
+    }
+  }
+  state.extraWarnMsg = failures.length > 0 ? "Level JSON error(s): " + failures.join("; ") : "";
+  if (loaded === 0 && failures.length > 0) {
+    showError("Failed to load level JSONs: " + failures.join("; "));
+  }
+  renderAll();
+}
+
+function applyOpenedGame(parsed, filename, fileHandle = null) {
+  state.game = parsed;
+  state.filename = filename;
+  state.fileHandle = fileHandle;
+  state.selectedIndex = 0;
+  state.undoStack.length = 0;
+  state.redoStack.length = 0;
+  state.dirty = false;
+  state.extraWarnMsg = "";
+  clearError();
+  renderAll();
+}
+
+async function openGameFileObject(file, fileHandle = null) {
+  try {
+    const text = await file.text();
+    const parsed = parseGameJson(text);
+    applyOpenedGame(parsed, file.name, fileHandle);
+  } catch (err) {
+    showError("Failed to open game JSON " + file.name + ": " + err.message);
+  }
+}
+
+async function openGameWithPicker() {
+  if (state.dirty && !window.confirm("Discard unsaved changes and open another game JSON?")) {
+    return;
+  }
+  if (hasOpenPicker) {
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: "Game JSON", accept: { "application/json": [".json"] } }],
+        multiple: false,
+      });
+      const file = await handle.getFile();
+      await openGameFileObject(file, handle);
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      showError("Open failed: " + err.message);
+      return;
+    }
+  }
+  el.hiddenGameInput.value = "";
+  el.hiddenGameInput.click();
+}
+
+async function loadFolder(ext, handler) {
+  if (!hasDirPicker) return;
+  try {
+    const dirHandle = await window.showDirectoryPicker({ mode: "read" });
+    const files = [];
+    for await (const [name, entry] of dirHandle.entries()) {
+      if (entry.kind !== "file" || isAppleDouble(name)) continue;
+      if (name.toLowerCase().endsWith(ext)) {
+        files.push(await entry.getFile());
+      }
+    }
+    await handler(files);
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    showError("Folder load failed: " + err.message);
+  }
+}
+
+function triggerDownload(filename, text) {
+  const blob = new Blob([text], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function saveGame(forceSaveAs = false) {
+  clearError();
+  let text;
+  try {
+    text = serializeGameJson(state.game);
+  } catch (err) {
+    showError("Cannot save: " + err.message);
+    return;
+  }
+
+  let filename = state.filename.trim() || (state.game.name.trim() + ".json");
+  if (!filename.toLowerCase().endsWith(".json")) {
+    filename += ".json";
+  }
+  state.filename = filename;
+
+  if (hasSavePicker) {
+    try {
+      let handle = forceSaveAs ? null : state.fileHandle;
+      if (!handle) {
+        handle = await window.showSaveFilePicker({
+          suggestedName: filename,
+          types: [{ description: "Game JSON", accept: { "application/json": [".json"] } }],
+        });
+      }
+      const writable = await handle.createWritable();
+      await writable.write(text);
+      await writable.close();
+      state.fileHandle = handle;
+      state.filename = handle.name || filename;
+      state.dirty = false;
+      renderAll();
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      showError("Save failed: " + err.message);
+      return;
+    }
+  }
+
+  triggerDownload(filename, text);
+  state.dirty = false;
+  renderAll();
+}
+
+function newGame() {
+  if (state.dirty && !window.confirm("Discard unsaved changes and start a new game?")) {
+    return;
+  }
+  const sortedLoaded = Array.from(state.levelsLibrary.keys()).sort();
+  const initialLevel = sortedLoaded.length > 0 ? sortedLoaded[0] : "forest";
+  applyOpenedGame({ name: "default", levels: [initialLevel] }, "default.json", null);
+}
+
+/* ---------- Event wiring ---------- */
+
+el.btnNew.addEventListener("click", newGame);
+el.btnOpenGame.addEventListener("click", openGameWithPicker);
+el.btnSave.addEventListener("click", () => saveGame(false));
+el.btnSaveAs.addEventListener("click", () => saveGame(true));
+el.btnLoadLevelsFolder.addEventListener("click", () => loadFolder(".json", loadLevelFiles));
+el.btnLoadSpritesFolder.addEventListener("click", () => loadFolder(".bmp", loadBmpFiles));
+el.btnImportLevels.addEventListener("click", () => {
+  el.hiddenLevelInput.value = "";
+  el.hiddenLevelInput.click();
+});
+el.btnImportBmps.addEventListener("click", () => {
+  el.hiddenBmpInput.value = "";
+  el.hiddenBmpInput.click();
+});
+
+el.hiddenGameInput.addEventListener("change", async () => {
+  const file = el.hiddenGameInput.files && el.hiddenGameInput.files[0];
+  if (file) await openGameFileObject(file, null);
+});
+
+el.hiddenLevelInput.addEventListener("change", async () => {
+  if (el.hiddenLevelInput.files && el.hiddenLevelInput.files.length > 0) {
+    await loadLevelFiles(Array.from(el.hiddenLevelInput.files));
+  }
+});
+
+el.hiddenBmpInput.addEventListener("change", async () => {
+  if (el.hiddenBmpInput.files && el.hiddenBmpInput.files.length > 0) {
+    await loadBmpFiles(Array.from(el.hiddenBmpInput.files));
+  }
+});
+
+el.btnDismissError.addEventListener("click", clearError);
+el.btnDismissWarn.addEventListener("click", () => {
+  state.warnDismissed = true;
+  el.warnBanner.className = "banner";
+});
+
+el.btnUndo.addEventListener("click", undo);
+el.btnRedo.addEventListener("click", redo);
+
+el.levelFilter.addEventListener("input", () => {
+  state.levelFilter = el.levelFilter.value;
+  renderAvailableLevels();
+});
+
+el.gameNameInput.addEventListener("input", () => {
+  const next = el.gameNameInput.value;
+  if (next === state.game.name) return;
+  state.game.name = next;
+  state.dirty = true;
+  renderChrome();
+});
+
+el.filenameInput.addEventListener("input", () => {
+  state.filename = el.filenameInput.value;
+});
+
+function addManualLevel() {
+  const raw = el.manualLevelInput.value.trim();
+  if (!raw) return;
+  if (!isValidLevelName(raw)) {
+    showError("Invalid level name: " + JSON.stringify(raw) + " (plain basename without .json or slashes).");
+    return;
+  }
+  appendLevel(raw);
+  el.manualLevelInput.value = "";
+}
+
+el.btnAddManual.addEventListener("click", addManualLevel);
+el.manualLevelInput.addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    addManualLevel();
+  }
+});
+
+/* Global drag-and-drop for files (ignore internal card reorder drags) */
+let dragDepth = 0;
+
+function hasFileTransfer(ev) {
+  return ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes("Files");
+}
+
+window.addEventListener("dragenter", (ev) => {
+  if (!hasFileTransfer(ev)) return;
+  ev.preventDefault();
+  dragDepth++;
+  el.dropOverlay.classList.add("visible");
+});
+
+window.addEventListener("dragover", (ev) => {
+  if (!hasFileTransfer(ev)) return;
+  ev.preventDefault();
+});
+
+window.addEventListener("dragleave", (ev) => {
+  if (!hasFileTransfer(ev)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) {
+    el.dropOverlay.classList.remove("visible");
+  }
+});
+
+window.addEventListener("drop", async (ev) => {
+  if (!hasFileTransfer(ev)) return;
+  ev.preventDefault();
+  dragDepth = 0;
+  el.dropOverlay.classList.remove("visible");
+
+  const files = Array.from(ev.dataTransfer.files || []).filter((f) => !isAppleDouble(f.name));
+  const bmpFiles = files.filter((f) => f.name.toLowerCase().endsWith(".bmp"));
+  const jsonFiles = files.filter((f) => f.name.toLowerCase().endsWith(".json"));
+
+  if (bmpFiles.length > 0) {
+    await loadBmpFiles(bmpFiles);
+  }
+
+  const failures = [];
+  for (const file of jsonFiles) {
+    try {
+      const text = await file.text();
+      const obj = JSON.parse(text);
+      if (isGameJsonCandidate(obj)) {
+        applyOpenedGame(parseGameJson(text), file.name, null);
+      } else if (isLevelJsonCandidate(obj)) {
+        registerLevelFromText(file.name, text);
+      } else {
+        failures.push(file.name + ": unrecognized JSON schema (expected game or level JSON).");
+      }
+    } catch (err) {
+      failures.push(file.name + ": " + err.message);
+    }
+  }
+  if (failures.length > 0) {
+    showError("Drop failed: " + failures.join("; "));
+  }
+  renderAll();
+});
+
+/* Keyboard shortcuts */
+window.addEventListener("keydown", (ev) => {
+  const mod = ev.metaKey || ev.ctrlKey;
+  if (mod && ev.key.toLowerCase() === "s") {
+    ev.preventDefault();
+    saveGame(ev.shiftKey);
+    return;
+  }
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    return;
+  }
+  if (mod && ev.key.toLowerCase() === "z") {
+    ev.preventDefault();
+    if (ev.shiftKey) redo();
+    else undo();
+    return;
+  }
+  if (mod && ev.key.toLowerCase() === "y") {
+    ev.preventDefault();
+    redo();
+    return;
+  }
+  if (ev.key === "ArrowLeft" && state.selectedIndex > 0) {
+    ev.preventDefault();
+    state.selectedIndex -= 1;
+    renderAll();
+  } else if (ev.key === "ArrowRight" && state.selectedIndex < state.game.levels.length - 1) {
+    ev.preventDefault();
+    state.selectedIndex += 1;
+    renderAll();
+  } else if ((ev.key === "Delete" || ev.key === "Backspace") && state.selectedIndex >= 0) {
+    ev.preventDefault();
+    removeLevelAt(state.selectedIndex);
+  }
+});
+
+window.addEventListener("beforeunload", (ev) => {
+  if (!state.dirty) return;
+  ev.preventDefault();
+  ev.returnValue = "";
+});
+
+/* Initial render */
+renderAll();
+</script>
+</body>
+</html>

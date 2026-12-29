@@ -1,4 +1,5 @@
 from . import config
+from .physics import has_solid_overlap, is_grounded_at, rects_overlap, resolve_safe_y
 
 
 class Player:
@@ -17,6 +18,10 @@ class Player:
         self.grounded = True
         self.jumps_left = config.MAX_JUMPS
         self.prev_jump_held = False
+        self.prev_b_held = False
+        self.prev_x_held = False
+        self.carrying = None
+        self.carried_by = None
 
 
 def create_players(spawn_points, configs=None):
@@ -43,5 +48,95 @@ def release_slot(players, gp):
         if player.gamepad is gp:
             player.gamepad = None
             player.prev_jump_held = False
+            player.prev_b_held = False
+            player.prev_x_held = False
             return player
     return None
+
+
+def attach_carry(carrier, carried, solid_rects=(), wrap_x=True):
+    top_y = carrier.y - config.CUBE_SIZE
+    if top_y < float(config.MIN_Y) or has_solid_overlap(
+        carrier.x, top_y, solid_rects, wrap_x=wrap_x
+    ):
+        return False
+    carried.x = carrier.x
+    carried.y = top_y
+    carried.vx = carrier.vx
+    carried.vy = carrier.vy
+    carried.grounded = False
+    carrier.carrying = carried
+    carried.carried_by = carrier
+    return True
+
+
+def detach_carry(carrier, carried, solid_rects=(), wrap_x=True):
+    carrier.carrying = None
+    carried.carried_by = None
+    carried.grounded = is_grounded_at(
+        carried.x,
+        carried.y,
+        solid_rects,
+        other_x=carrier.x,
+        other_y=carrier.y,
+        wrap_x=wrap_x,
+    )
+
+
+def place_players_on_transition(initiator, other, direction, solid_rects=()):
+    size = config.CUBE_SIZE
+    eps = config.EPS
+    entry_x = 0.0 if direction > 0 else float(config.WIDTH - size)
+    init_y = resolve_safe_y(entry_x, initiator.y, solid_rects)
+
+    if init_y < float(config.MIN_Y + size):
+        shifted_y = float(config.MIN_Y + size)
+        blocked = False
+        for rx, ry, rw, rh in solid_rects:
+            if rects_overlap(entry_x, shifted_y, size, size, rx, ry, rw, rh, eps):
+                blocked = True
+                break
+        if not blocked:
+            init_y = shifted_y
+            other_x = entry_x
+            other_y = float(config.MIN_Y)
+        else:
+            other_x = entry_x + (size if direction > 0 else -size)
+            other_y = resolve_safe_y(other_x, init_y, solid_rects)
+    else:
+        other_x = entry_x
+        other_y = resolve_safe_y(other_x, init_y - size, solid_rects)
+
+    initiator.x = entry_x
+    initiator.y = init_y
+    initiator.vy = 0.0
+    initiator.grounded = is_grounded_at(
+        initiator.x, initiator.y, solid_rects, wrap_x=False
+    )
+    if initiator.grounded:
+        initiator.jumps_left = config.MAX_JUMPS
+
+    if other_x != entry_x or other_y != init_y - size:
+        initiator.carrying = None
+        initiator.carried_by = None
+        other.carrying = None
+        other.carried_by = None
+        other.vx = 0.0
+    else:
+        other.vx = initiator.vx if other.carried_by is initiator else 0.0
+
+    other.x = other_x
+    other.y = other_y
+    other.vy = 0.0
+    if other.carried_by is initiator:
+        other.grounded = False
+    else:
+        other.grounded = is_grounded_at(
+            other.x,
+            other.y,
+            solid_rects,
+            other_x=initiator.x,
+            other_y=initiator.y,
+            wrap_x=False,
+        )
+    other.jumps_left = config.MAX_JUMPS
