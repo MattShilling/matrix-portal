@@ -1,8 +1,8 @@
 {
   "name": "default",
   "levels": [
+    "paris_level",
     "beach_level",
-    "paris",
     "lightscape_level",
     "tennis_court"
   ]
