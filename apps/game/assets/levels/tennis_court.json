@@ -1,0 +1,10 @@
+{
+  "name": "tennis_court",
+  "sky": "tenis_court.bmp",
+  "background": [],
+  "foreground": [],
+  "spawn_points": [
+    [10, 28],
+    [27, 28]
+  ]
+}

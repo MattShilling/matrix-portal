@@ -3,6 +3,9 @@
   "levels": [
     "forest",
     "dark_forest",
-    "dark_mountain"
+    "dark_mountain",
+    "paris",
+    "lightscape_level",
+    "tennis_court"
   ]
 }

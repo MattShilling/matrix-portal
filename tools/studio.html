@@ -703,6 +703,65 @@ html, body {
   flex: 1;
 }
 
+.tab-sprite .ref-name {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 4px 0 6px;
+}
+
+.tab-sprite .ref-controls.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.tab-sprite .ref-checks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+
+.tab-sprite .ref-checks label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.tab-sprite .ref-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.tab-sprite .ref-slider-row .ref-axis {
+  min-width: 14px;
+  font-family: var(--mono);
+  color: var(--text);
+}
+
+.tab-sprite .ref-slider-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.tab-sprite .ref-slider-row .ref-val {
+  min-width: 38px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+}
+
 /* ===== Level Tab Styles ===== */
 .tab-level button, .tab-level input, .tab-level select {
   font-family: inherit;
@@ -2325,6 +2384,47 @@ html, body {
         Channels snap to 0x00, 0x11 … 0xFF when picking or editing colors.
       </div>
     </div>
+
+    <div>
+      <h4 class="section-title">Reference Image</h4>
+      <input id="sp-refFileInput" type="file" accept="image/*" style="display:none">
+      <div class="row">
+        <button type="button" id="sp-btnRefUpload" title="Upload an image to trace behind the grid">Upload Image</button>
+        <button type="button" id="sp-btnRefClear" class="danger" title="Remove reference image" disabled>Clear</button>
+      </div>
+      <div id="sp-refName" class="ref-name">None</div>
+      <div id="sp-refControls" class="ref-controls disabled">
+        <div class="ref-checks">
+          <label><input id="sp-refVisible" type="checkbox" checked> Show</label>
+          <label><input id="sp-refLockAspect" type="checkbox" checked> Lock Aspect</label>
+        </div>
+        <div class="ref-slider-row">
+          <span class="ref-axis">α</span>
+          <input id="sp-refOpacity" type="range" min="0" max="1" step="0.05" value="0.4" aria-label="Reference opacity">
+          <span id="sp-refOpacityLabel" class="ref-val">40%</span>
+        </div>
+        <div class="ref-slider-row">
+          <span class="ref-axis">X</span>
+          <input id="sp-refScaleX" type="range" min="10" max="500" step="5" value="100" aria-label="Reference horizontal scale">
+          <span id="sp-refScaleXLabel" class="ref-val">100%</span>
+        </div>
+        <div class="ref-slider-row">
+          <span class="ref-axis">Y</span>
+          <input id="sp-refScaleY" type="range" min="10" max="500" step="5" value="100" aria-label="Reference vertical scale">
+          <span id="sp-refScaleYLabel" class="ref-val">100%</span>
+        </div>
+        <div class="resize-grid" style="margin:6px 0">
+          <label for="sp-refOffsetX">Off X</label>
+          <input id="sp-refOffsetX" type="number" step="0.5" value="0">
+          <label for="sp-refOffsetY">Off Y</label>
+          <input id="sp-refOffsetY" type="number" step="0.5" value="0">
+        </div>
+        <div class="row">
+          <button type="button" id="sp-btnRefFit" title="Fit image preserving aspect ratio">Fit</button>
+          <button type="button" id="sp-btnRefStretch" title="Stretch image to fill canvas">Stretch</button>
+        </div>
+      </div>
+    </div>
   </aside>
 </div>
 
@@ -3480,6 +3580,18 @@ const state = {
   strokeSnapshot: null,
   strokeChanged: false,
   colorEditSnapshotTaken: false,
+  refImage: null,
+  refObjectUrl: null,
+  refName: "",
+  refVisible: true,
+  refOpacity: 0.4,
+  refBaseW: 16,
+  refBaseH: 16,
+  refScaleX: 1,
+  refScaleY: 1,
+  refLockAspect: true,
+  refOffsetX: 0,
+  refOffsetY: 0,
 };
 
 const rootEl = document.getElementById("pane-sprite");
@@ -3554,6 +3666,23 @@ const el = {
   btnCancelNew: byId("btnCancelNew"),
   btnCreateNew: byId("btnCreateNew"),
   presetChips: byId("presetChips"),
+  refFileInput: byId("refFileInput"),
+  btnRefUpload: byId("btnRefUpload"),
+  btnRefClear: byId("btnRefClear"),
+  refName: byId("refName"),
+  refControls: byId("refControls"),
+  refVisible: byId("refVisible"),
+  refLockAspect: byId("refLockAspect"),
+  refOpacity: byId("refOpacity"),
+  refOpacityLabel: byId("refOpacityLabel"),
+  refScaleX: byId("refScaleX"),
+  refScaleXLabel: byId("refScaleXLabel"),
+  refScaleY: byId("refScaleY"),
+  refScaleYLabel: byId("refScaleYLabel"),
+  refOffsetX: byId("refOffsetX"),
+  refOffsetY: byId("refOffsetY"),
+  btnRefFit: byId("btnRefFit"),
+  btnRefStretch: byId("btnRefStretch"),
 };
 
 const editorCtx = el.editorCanvas.getContext("2d");
@@ -3732,23 +3861,38 @@ function renderEditorCanvas() {
   ctx.clearRect(0, 0, w, h);
 
   const half = Math.max(2, Math.floor(z / 2));
+  ctx.fillStyle = "#20242d";
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = "#2c313d";
+  for (let y = 0; y < state.height; y++) {
+    const py = y * z;
+    for (let x = 0; x < state.width; x++) {
+      const px = x * z;
+      ctx.fillRect(px, py, half, half);
+      ctx.fillRect(px + half, py + half, z - half, z - half);
+    }
+  }
+
+  if (state.refImage && state.refVisible && state.refOpacity > 0) {
+    const dw = state.refBaseW * state.refScaleX * z;
+    const dh = state.refBaseH * state.refScaleY * z;
+    const dx = (state.width / 2 + state.refOffsetX) * z - dw / 2;
+    const dy = (state.height / 2 + state.refOffsetY) * z - dh / 2;
+    ctx.save();
+    ctx.globalAlpha = state.refOpacity;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(state.refImage, dx, dy, dw, dh);
+    ctx.restore();
+  }
+
   for (let y = 0; y < state.height; y++) {
     const py = y * z;
     const rowOff = y * state.width;
     for (let x = 0; x < state.width; x++) {
-      const px = x * z;
       const idx = state.pixels[rowOff + x];
-      if (idx === 0) {
-        // Checkerboard representing transparent index 0
-        ctx.fillStyle = "#20242d";
-        ctx.fillRect(px, py, z, z);
-        ctx.fillStyle = "#2c313d";
-        ctx.fillRect(px, py, half, half);
-        ctx.fillRect(px + half, py + half, z - half, z - half);
-      } else {
-        ctx.fillStyle = state.palette[idx] || "#FF00FF";
-        ctx.fillRect(px, py, z, z);
-      }
+      if (idx === 0) continue;
+      ctx.fillStyle = state.palette[idx] || "#FF00FF";
+      ctx.fillRect(x * z, py, z, z);
     }
   }
 
@@ -3924,6 +4068,117 @@ function scheduleWorkspaceSync() {
   }, 120);
 }
 
+function updateRefControls() {
+  const hasRef = Boolean(state.refImage);
+  el.btnRefClear.disabled = !hasRef;
+  el.refControls.classList.toggle("disabled", !hasRef);
+  el.refName.textContent = hasRef ? state.refName : "None";
+  el.refVisible.checked = state.refVisible;
+  el.refLockAspect.checked = state.refLockAspect;
+  el.refOpacity.value = String(state.refOpacity);
+  el.refOpacityLabel.textContent = Math.round(state.refOpacity * 100) + "%";
+  el.refScaleX.value = String(Math.round(state.refScaleX * 100));
+  el.refScaleXLabel.textContent = Math.round(state.refScaleX * 100) + "%";
+  el.refScaleY.value = String(Math.round(state.refScaleY * 100));
+  el.refScaleYLabel.textContent = Math.round(state.refScaleY * 100) + "%";
+  if (document.activeElement !== el.refOffsetX) {
+    el.refOffsetX.value = String(state.refOffsetX);
+  }
+  if (document.activeElement !== el.refOffsetY) {
+    el.refOffsetY.value = String(state.refOffsetY);
+  }
+}
+
+function computeRefFitBase(img) {
+  const fit = Math.min(state.width / img.naturalWidth, state.height / img.naturalHeight);
+  return { w: img.naturalWidth * fit, h: img.naturalHeight * fit };
+}
+
+function loadReferenceFile(file) {
+  if (!file) return;
+  const isImage = (file.type && file.type.startsWith("image/")) || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.name);
+  if (!isImage) {
+    showError("Unsupported reference image file.");
+    return;
+  }
+  clearError();
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    if (img.naturalWidth === 0 || img.naturalHeight === 0) {
+      URL.revokeObjectURL(url);
+      showError("Invalid reference image dimensions.");
+      return;
+    }
+    if (state.refObjectUrl) {
+      URL.revokeObjectURL(state.refObjectUrl);
+    }
+    const base = computeRefFitBase(img);
+    state.refImage = img;
+    state.refObjectUrl = url;
+    state.refName = file.name;
+    state.refBaseW = base.w;
+    state.refBaseH = base.h;
+    state.refScaleX = 1;
+    state.refScaleY = 1;
+    state.refOffsetX = 0;
+    state.refOffsetY = 0;
+    state.refVisible = true;
+    updateRefControls();
+    renderEditorCanvas();
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    showError("Failed to decode reference image.");
+  };
+  img.src = url;
+}
+
+function clearReferenceImage() {
+  if (state.refObjectUrl) {
+    URL.revokeObjectURL(state.refObjectUrl);
+  }
+  state.refImage = null;
+  state.refObjectUrl = null;
+  state.refName = "";
+  state.refScaleX = 1;
+  state.refScaleY = 1;
+  state.refOffsetX = 0;
+  state.refOffsetY = 0;
+  state.refBaseW = state.width;
+  state.refBaseH = state.height;
+  el.refFileInput.value = "";
+  updateRefControls();
+  renderEditorCanvas();
+}
+
+function fitReferenceImage() {
+  if (!state.refImage) return;
+  const base = computeRefFitBase(state.refImage);
+  state.refBaseW = base.w;
+  state.refBaseH = base.h;
+  state.refScaleX = 1;
+  state.refScaleY = 1;
+  state.refOffsetX = 0;
+  state.refOffsetY = 0;
+  updateRefControls();
+  renderEditorCanvas();
+}
+
+function stretchReferenceImage() {
+  if (!state.refImage) return;
+  const base = computeRefFitBase(state.refImage);
+  state.refBaseW = base.w;
+  state.refBaseH = base.h;
+  state.refLockAspect = false;
+  state.refScaleX = state.width / state.refBaseW;
+  state.refScaleY = state.height / state.refBaseH;
+  state.refOffsetX = 0;
+  state.refOffsetY = 0;
+  updateRefControls();
+  renderEditorCanvas();
+}
+
 function renderAll() {
   renderPalette();
   renderEditorCanvas();
@@ -3931,6 +4186,7 @@ function renderAll() {
   renderPreviewCanvas(el.preview2x, preview2xCtx, 2);
   updateHistoryButtons();
   updateSelectionButtons();
+  updateRefControls();
   updateStatusBar();
   scheduleWorkspaceSync();
 }
@@ -4697,6 +4953,56 @@ el.snap4Toggle.addEventListener("change", () => {
 
 el.btnSnapPalette.addEventListener("click", snapEntirePalette);
 el.btnWarnSnap.addEventListener("click", snapEntirePalette);
+
+/* Reference image overlay controls */
+el.btnRefUpload.addEventListener("click", () => el.refFileInput.click());
+el.refFileInput.addEventListener("change", () => {
+  const file = el.refFileInput.files && el.refFileInput.files[0];
+  if (file) loadReferenceFile(file);
+  el.refFileInput.value = "";
+});
+el.btnRefClear.addEventListener("click", clearReferenceImage);
+el.refVisible.addEventListener("change", () => {
+  state.refVisible = el.refVisible.checked;
+  renderEditorCanvas();
+});
+el.refLockAspect.addEventListener("change", () => {
+  state.refLockAspect = el.refLockAspect.checked;
+  if (state.refLockAspect) {
+    state.refScaleY = state.refScaleX;
+    updateRefControls();
+    renderEditorCanvas();
+  }
+});
+el.refOpacity.addEventListener("input", () => {
+  state.refOpacity = Number(el.refOpacity.value);
+  updateRefControls();
+  renderEditorCanvas();
+});
+el.refScaleX.addEventListener("input", () => {
+  const v = Number(el.refScaleX.value) / 100;
+  state.refScaleX = v;
+  if (state.refLockAspect) state.refScaleY = v;
+  updateRefControls();
+  renderEditorCanvas();
+});
+el.refScaleY.addEventListener("input", () => {
+  const v = Number(el.refScaleY.value) / 100;
+  state.refScaleY = v;
+  if (state.refLockAspect) state.refScaleX = v;
+  updateRefControls();
+  renderEditorCanvas();
+});
+el.refOffsetX.addEventListener("input", () => {
+  state.refOffsetX = Number(el.refOffsetX.value) || 0;
+  renderEditorCanvas();
+});
+el.refOffsetY.addEventListener("input", () => {
+  state.refOffsetY = Number(el.refOffsetY.value) || 0;
+  renderEditorCanvas();
+});
+el.btnRefFit.addEventListener("click", fitReferenceImage);
+el.btnRefStretch.addEventListener("click", stretchReferenceImage);
 
 /* Canvas pointer interaction */
 el.editorCanvas.addEventListener("contextmenu", (evt) => evt.preventDefault());
