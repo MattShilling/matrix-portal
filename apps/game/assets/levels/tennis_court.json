@@ -1,8 +1,10 @@
 {
   "name": "tennis_court",
-  "sky": "tenis_court.bmp",
+  "sky": "tennis_court.bmp",
   "background": [],
-  "foreground": [],
+  "foreground": [
+    { "sprite": "tennis_floor.bmp", "x": 0, "y": 31 }
+  ],
   "spawn_points": [
     [10, 28],
     [27, 28]

@@ -7,12 +7,14 @@
     { "sprite": "tall_tree.bmp", "x": 34, "y": 7 },
     { "sprite": "grass_hill.bmp", "x": 0, "y": 19 },
     { "sprite": "tall_tree.bmp", "x": 40, "y": 13 },
-    { "sprite": "tall_tree.bmp", "x": 1, "y": 13 }
+    { "sprite": "tall_tree.bmp", "x": 1, "y": 13 },
+    { "sprite": "grass_floor_small.bmp", "x": 56, "y": 30 },
+    { "sprite": "grass_floor_small.bmp", "x": 46, "y": 30 }
   ],
   "foreground": [
     { "sprite": "forest_floor.bmp", "x": 0, "y": 31 },
     { "sprite": "rock.bmp", "x": 30, "y": 25 },
-    { "sprite": "museum_monsta.bmp", "x": 45, "y": 17, "role": "item" }
+    { "sprite": "museum_monsta.bmp", "x": 46, "y": 16, "role": "item" }
   ],
   "spawn_points": [
     [10, 28],

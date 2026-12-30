@@ -1,9 +1,7 @@
 {
   "name": "default",
   "levels": [
-    "forest",
-    "dark_forest",
-    "dark_mountain",
+    "beach_level",
     "paris",
     "lightscape_level",
     "tennis_court"
