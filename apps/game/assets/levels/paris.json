@@ -12,7 +12,7 @@
   "foreground": [
     { "sprite": "forest_floor.bmp", "x": 0, "y": 31 },
     { "sprite": "rock.bmp", "x": 30, "y": 25 },
-    { "sprite": "meuseum_monsta.bmp", "x": 45, "y": 17, "role": "item" }
+    { "sprite": "museum_monsta.bmp", "x": 45, "y": 17, "role": "item" }
   ],
   "spawn_points": [
     [10, 28],
