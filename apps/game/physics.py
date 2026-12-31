@@ -74,56 +74,22 @@ def _resolve_horiz_blocker(
     return best_x, blocked
 
 
-def _resolve_horiz_box_dx(
-    x, y, w, h, dx, eps, bx, by, bw, bh, best_dx, blocked, offsets=_WRAP_OFFSETS
-):
-    for off in offsets:
-        bx_s = bx + off
-        if rects_overlap(x + best_dx, y, w, h, bx_s, by, bw, bh, eps):
-            if dx > 0.0 and x + w <= bx_s + eps:
-                cand_dx = bx_s - (x + w)
-                if cand_dx < best_dx:
-                    best_dx = cand_dx
-                    blocked = True
-            elif dx < 0.0 and x >= bx_s + bw - eps:
-                cand_dx = (bx_s + bw) - x
-                if cand_dx > best_dx:
-                    best_dx = cand_dx
-                    blocked = True
-    return best_dx, blocked
-
-
-def apply_horizontal_step(
-    x, vx, y, other_x, other_y, dt, solid_rects=(), wrap_x=True, extra_box=None
-):
+def apply_horizontal_step(x, vx, y, other_x, other_y, dt, solid_rects=(), wrap_x=True):
     dx = vx * dt
     if dx == 0.0:
         return (x % config.WIDTH if wrap_x else x), vx
     size = config.CUBE_SIZE
     eps = config.EPS
     offsets = _WRAP_OFFSETS if wrap_x else _NO_WRAP_OFFSETS
-    best_dx = dx
+    best_x = x + dx
     blocked = False
-    best_dx, blocked = _resolve_horiz_box_dx(
-        x, y, size, size, dx, eps, other_x, other_y, size, size, best_dx, blocked, offsets
+    best_x, blocked = _resolve_horiz_blocker(
+        x, y, dx, size, eps, other_x, other_y, size, size, best_x, blocked, offsets
     )
-    if extra_box is not None:
-        ox, oy, ew, eh = extra_box
-        ex = x + ox
-        ey = y + oy
-        for rx, ry, rw, rh in solid_rects:
-            best_dx, blocked = _resolve_horiz_box_dx(
-                x, y, size, size, dx, eps, rx, ry, rw, rh, best_dx, blocked, offsets
-            )
-            best_dx, blocked = _resolve_horiz_box_dx(
-                ex, ey, ew, eh, dx, eps, rx, ry, rw, rh, best_dx, blocked, offsets
-            )
-    else:
-        for rx, ry, rw, rh in solid_rects:
-            best_dx, blocked = _resolve_horiz_box_dx(
-                x, y, size, size, dx, eps, rx, ry, rw, rh, best_dx, blocked, offsets
-            )
-    best_x = x + best_dx
+    for rx, ry, rw, rh in solid_rects:
+        best_x, blocked = _resolve_horiz_blocker(
+            x, y, dx, size, eps, rx, ry, rw, rh, best_x, blocked, offsets
+        )
     out_x = best_x % config.WIDTH if wrap_x else best_x
     return out_x, (0.0 if blocked else vx)
 
@@ -154,92 +120,33 @@ def _resolve_vert_up(x, y, size, eps, bx, by, bw, bh, best_y, hit, offsets=_WRAP
     return best_y, hit
 
 
-def _resolve_vert_box_down_dy(
-    x, y, w, h, eps, bx, by, bw, bh, best_dy, hit, offsets=_WRAP_OFFSETS
-):
-    for off in offsets:
-        if (
-            rects_overlap(x, y + best_dy, w, h, bx + off, by, bw, bh, eps)
-            and y + h <= by + eps
-        ):
-            cand_dy = by - (y + h)
-            if cand_dy <= best_dy:
-                best_dy = cand_dy
-                hit = True
-    return best_dy, hit
-
-
-def _resolve_vert_box_up_dy(
-    x, y, w, h, eps, bx, by, bw, bh, best_dy, hit, offsets=_WRAP_OFFSETS
-):
-    for off in offsets:
-        if (
-            rects_overlap(x, y + best_dy, w, h, bx + off, by, bw, bh, eps)
-            and y >= by + bh - eps
-        ):
-            cand_dy = (by + bh) - y
-            if cand_dy > best_dy:
-                best_dy = cand_dy
-                hit = True
-    return best_dy, hit
-
-
-def apply_vertical_step(
-    y, vy, x, other_x, other_y, dt, solid_rects=(), wrap_x=True, extra_box=None
-):
+def apply_vertical_step(y, vy, x, other_x, other_y, dt, solid_rects=(), wrap_x=True):
     dy = vy * dt
-    best_dy = dy
+    best_y = y + dy
     size = config.CUBE_SIZE
     eps = config.EPS
     offsets = _WRAP_OFFSETS if wrap_x else _NO_WRAP_OFFSETS
     hit = False
     if dy >= 0.0:
-        best_dy, hit = _resolve_vert_box_down_dy(
-            x, y, size, size, eps, other_x, other_y, size, size, best_dy, hit, offsets
+        best_y, hit = _resolve_vert_down(
+            x, y, size, eps, other_x, other_y, size, size, best_y, hit, offsets
         )
-        if extra_box is not None:
-            ox, oy, ew, eh = extra_box
-            ex = x + ox
-            ey = y + oy
-            for rx, ry, rw, rh in solid_rects:
-                best_dy, hit = _resolve_vert_box_down_dy(
-                    x, y, size, size, eps, rx, ry, rw, rh, best_dy, hit, offsets
-                )
-                best_dy, hit = _resolve_vert_box_down_dy(
-                    ex, ey, ew, eh, eps, rx, ry, rw, rh, best_dy, hit, offsets
-                )
-        else:
-            for rx, ry, rw, rh in solid_rects:
-                best_dy, hit = _resolve_vert_box_down_dy(
-                    x, y, size, size, eps, rx, ry, rw, rh, best_dy, hit, offsets
-                )
-        best_y = y + best_dy
+        for rx, ry, rw, rh in solid_rects:
+            best_y, hit = _resolve_vert_down(
+                x, y, size, eps, rx, ry, rw, rh, best_y, hit, offsets
+            )
         return (best_y, 0.0, True) if hit else (best_y, vy, False)
 
-    top_y = min(y, y + extra_box[1]) if extra_box is not None else y
-    if top_y + best_dy <= config.MIN_Y:
-        best_dy = float(config.MIN_Y) - top_y
+    if best_y <= config.MIN_Y:
+        best_y = float(config.MIN_Y)
         hit = True
-    best_dy, hit = _resolve_vert_box_up_dy(
-        x, y, size, size, eps, other_x, other_y, size, size, best_dy, hit, offsets
+    best_y, hit = _resolve_vert_up(
+        x, y, size, eps, other_x, other_y, size, size, best_y, hit, offsets
     )
-    if extra_box is not None:
-        ox, oy, ew, eh = extra_box
-        ex = x + ox
-        ey = y + oy
-        for rx, ry, rw, rh in solid_rects:
-            best_dy, hit = _resolve_vert_box_up_dy(
-                x, y, size, size, eps, rx, ry, rw, rh, best_dy, hit, offsets
-            )
-            best_dy, hit = _resolve_vert_box_up_dy(
-                ex, ey, ew, eh, eps, rx, ry, rw, rh, best_dy, hit, offsets
-            )
-    else:
-        for rx, ry, rw, rh in solid_rects:
-            best_dy, hit = _resolve_vert_box_up_dy(
-                x, y, size, size, eps, rx, ry, rw, rh, best_dy, hit, offsets
-            )
-    best_y = y + best_dy
+    for rx, ry, rw, rh in solid_rects:
+        best_y, hit = _resolve_vert_up(
+            x, y, size, eps, rx, ry, rw, rh, best_y, hit, offsets
+        )
     return (best_y, 0.0, False) if hit else (best_y, vy, False)
 
 
@@ -456,23 +363,9 @@ def step_players(players, inputs, dt, solid_rects=(), wrap_x=True):
             continue
         other = players[1 - i]
         move_x = inputs[i][0]
-        carried = player.carrying
-        extra_box = (
-            ((size - carried.width) * 0.5, -carried.height, carried.width, carried.height)
-            if carried is not None and getattr(carried, "is_item", False)
-            else None
-        )
         player.vx = apply_horizontal_velocity(player.vx, move_x, player.grounded, dt)
         player.x, player.vx = apply_horizontal_step(
-            player.x,
-            player.vx,
-            player.y,
-            other.x,
-            other.y,
-            dt,
-            solid_rects,
-            wrap_x=wrap_x,
-            extra_box=extra_box,
+            player.x, player.vx, player.y, other.x, other.y, dt, solid_rects, wrap_x=wrap_x
         )
         if not wrap_x:
             if player.x >= float(config.WIDTH):
@@ -497,22 +390,8 @@ def step_players(players, inputs, dt, solid_rects=(), wrap_x=True):
         if player.riding is not None:
             continue
         other = players[1 - i]
-        carried = player.carrying
-        extra_box = (
-            ((size - carried.width) * 0.5, -carried.height, carried.width, carried.height)
-            if carried is not None and getattr(carried, "is_item", False)
-            else None
-        )
         player.y, player.vy, player.grounded = apply_vertical_step(
-            player.y,
-            player.vy,
-            player.x,
-            other.x,
-            other.y,
-            dt,
-            solid_rects,
-            wrap_x=wrap_x,
-            extra_box=extra_box,
+            player.y, player.vy, player.x, other.x, other.y, dt, solid_rects, wrap_x=wrap_x
         )
 
     for i in (0, 1):

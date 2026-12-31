@@ -8935,12 +8935,17 @@ const EmulatorTab = (() => {
   const ALIVE_BOUNCE_MAX_INTERVAL = 3.5;
   const ALIVE_BOUNCE_VY = 20.0;
   const MONSTER_DEFAULT_HEALTH = 3;
-  const MONSTER_MOVE_SPEED = 10.0;
-  const MONSTER_JUMP_VY = 38.0;
+  const MONSTER_MOVE_SPEED = 22.0;
+  const MONSTER_JUMP_VY = 52.0;
+  const MONSTER_JUMP_MIN_INTERVAL = 0.6;
+  const MONSTER_JUMP_MAX_INTERVAL = 1.6;
   const MONSTER_DEATH_FLOAT_SPEED = 18.0;
   const MONSTER_DEATH_FLASH_INTERVAL = 0.06;
   function randomAliveInterval() {
     return ALIVE_BOUNCE_MIN_INTERVAL + Math.random() * (ALIVE_BOUNCE_MAX_INTERVAL - ALIVE_BOUNCE_MIN_INTERVAL);
+  }
+  function randomMonsterJumpInterval() {
+    return MONSTER_JUMP_MIN_INTERVAL + Math.random() * (MONSTER_JUMP_MAX_INTERVAL - MONSTER_JUMP_MIN_INTERVAL);
   }
 
   const WRAP_OFFSETS = [0, -WIDTH, WIDTH];
@@ -9408,66 +9413,37 @@ const EmulatorTab = (() => {
     return approach(vx, 0.0, drag * dt);
   }
 
-  function resolveHorizBoxDx(bx0, by0, bw, bh, dx, rx, ry, rw, rh, bestDx, offsets) {
+  function applyHorizontalStep(x, y, vx, dt, solidRects, wrapX) {
+    const dx = vx * dt;
+    if (dx === 0.0) return { x, vx, transition: 0 };
+    const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
+    let bestX = x + dx;
     let hit = false;
-    if (!(by0 < ry + rh - EPS && by0 + bh > ry + EPS)) return { bestDx, hit };
+
     if (dx > 0.0) {
-      for (const off of offsets) {
-        const bx = rx + off;
-        if (bx >= bx0 + bw - EPS && bx < bx0 + bestDx + bw) {
-          const cand = bx - (bx0 + bw);
-          if (cand < bestDx) {
-            bestDx = cand;
+      for (const [rx, ry, rw, rh] of solidRects) {
+        if (!(y < ry + rh - EPS && y + CUBE_SIZE > ry + EPS)) continue;
+        for (const off of offsets) {
+          const bx = rx + off;
+          if (bx >= x + CUBE_SIZE - EPS && bx < bestX + CUBE_SIZE) {
+            bestX = bx - CUBE_SIZE;
             hit = true;
           }
         }
       }
     } else {
-      for (const off of offsets) {
-        const br = rx + off + rw;
-        if (br <= bx0 + EPS && br > bx0 + bestDx) {
-          const cand = br - bx0;
-          if (cand > bestDx) {
-            bestDx = cand;
+      for (const [rx, ry, rw, rh] of solidRects) {
+        if (!(y < ry + rh - EPS && y + CUBE_SIZE > ry + EPS)) continue;
+        for (const off of offsets) {
+          const br = rx + off + rw;
+          if (br <= x + EPS && br > bestX) {
+            bestX = br;
             hit = true;
           }
         }
       }
     }
-    return { bestDx, hit };
-  }
 
-  function applyHorizontalStep(x, y, vx, dt, solidRects, wrapX, extraBox = null) {
-    const dx = vx * dt;
-    if (dx === 0.0) return { x, vx, transition: 0 };
-    const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
-    let bestDx = dx;
-    let hit = false;
-
-    for (const [rx, ry, rw, rh] of solidRects) {
-      const r1 = resolveHorizBoxDx(x, y, CUBE_SIZE, CUBE_SIZE, dx, rx, ry, rw, rh, bestDx, offsets);
-      bestDx = r1.bestDx;
-      if (r1.hit) hit = true;
-      if (extraBox) {
-        const r2 = resolveHorizBoxDx(
-          x + extraBox.ox,
-          y + extraBox.oy,
-          extraBox.w,
-          extraBox.h,
-          dx,
-          rx,
-          ry,
-          rw,
-          rh,
-          bestDx,
-          offsets
-        );
-        bestDx = r2.bestDx;
-        if (r2.hit) hit = true;
-      }
-    }
-
-    const bestX = x + bestDx;
     const nextVx = hit ? 0.0 : vx;
     if (wrapX) {
       const wrapped = ((bestX % WIDTH) + WIDTH) % WIDTH;
@@ -9482,102 +9458,57 @@ const EmulatorTab = (() => {
     return { x: bestX, vx: nextVx, transition: 0 };
   }
 
-  function resolveVertBoxDownDy(bx0, by0, bw, bh, rx, ry, rw, bestDy, offsets) {
-    let xHit = false;
-    for (const off of offsets) {
-      const bx = rx + off;
-      if (bx0 < bx + rw - EPS && bx0 + bw > bx + EPS) {
-        xHit = true;
-        break;
-      }
-    }
-    if (!xHit) return { bestDy, hit: false };
-    if (ry >= by0 + bh - EPS && ry <= by0 + bestDy + bh + EPS) {
-      const cand = ry - (by0 + bh);
-      if (cand <= bestDy) {
-        return { bestDy: cand, hit: true };
-      }
-    }
-    return { bestDy, hit: false };
-  }
-
-  function resolveVertBoxUpDy(bx0, by0, bw, bh, rx, ry, rw, rh, bestDy, offsets) {
-    let xHit = false;
-    for (const off of offsets) {
-      const bx = rx + off;
-      if (bx0 < bx + rw - EPS && bx0 + bw > bx + EPS) {
-        xHit = true;
-        break;
-      }
-    }
-    if (!xHit) return { bestDy, hit: false };
-    const bb = ry + rh;
-    if (bb <= by0 + EPS && bb >= by0 + bestDy - EPS) {
-      const cand = bb - by0;
-      if (cand >= bestDy) {
-        return { bestDy: cand, hit: true };
-      }
-    }
-    return { bestDy, hit: false };
-  }
-
-  function applyVerticalStep(x, y, vy, dt, solidRects, wrapX, extraBox = null) {
+  function applyVerticalStep(x, y, vy, dt, solidRects, wrapX) {
     const dy = vy * dt;
     const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
-    let bestDy = dy;
+    let bestY = y + dy;
     let hit = false;
 
     if (dy >= 0.0) {
       for (const [rx, ry, rw] of solidRects) {
-        const r1 = resolveVertBoxDownDy(x, y, CUBE_SIZE, CUBE_SIZE, rx, ry, rw, bestDy, offsets);
-        bestDy = r1.bestDy;
-        if (r1.hit) hit = true;
-        if (extraBox) {
-          const r2 = resolveVertBoxDownDy(
-            x + extraBox.ox,
-            y + extraBox.oy,
-            extraBox.w,
-            extraBox.h,
-            rx,
-            ry,
-            rw,
-            bestDy,
-            offsets
-          );
-          bestDy = r2.bestDy;
-          if (r2.hit) hit = true;
+        let xHit = false;
+        for (const off of offsets) {
+          const bx = rx + off;
+          if (x < bx + rw - EPS && x + CUBE_SIZE > bx + EPS) {
+            xHit = true;
+            break;
+          }
+        }
+        if (!xHit) continue;
+        if (ry >= y + CUBE_SIZE - EPS && ry <= bestY + CUBE_SIZE + EPS) {
+          const cand = ry - CUBE_SIZE;
+          if (!hit || cand < bestY) {
+            bestY = cand;
+            hit = true;
+          }
         }
       }
-      return { y: y + bestDy, vy: hit ? 0.0 : vy, grounded: hit };
+      return { y: bestY, vy: hit ? 0.0 : vy, grounded: hit };
     }
 
-    const topY = extraBox ? Math.min(y, y + extraBox.oy) : y;
-    if (topY + bestDy < MIN_Y) {
-      bestDy = MIN_Y - topY;
+    if (bestY < MIN_Y) {
+      bestY = MIN_Y;
       hit = true;
     }
     for (const [rx, ry, rw, rh] of solidRects) {
-      const r1 = resolveVertBoxUpDy(x, y, CUBE_SIZE, CUBE_SIZE, rx, ry, rw, rh, bestDy, offsets);
-      bestDy = r1.bestDy;
-      if (r1.hit) hit = true;
-      if (extraBox) {
-        const r2 = resolveVertBoxUpDy(
-          x + extraBox.ox,
-          y + extraBox.oy,
-          extraBox.w,
-          extraBox.h,
-          rx,
-          ry,
-          rw,
-          rh,
-          bestDy,
-          offsets
-        );
-        bestDy = r2.bestDy;
-        if (r2.hit) hit = true;
+      let xHit = false;
+      for (const off of offsets) {
+        const bx = rx + off;
+        if (x < bx + rw - EPS && x + CUBE_SIZE > bx + EPS) {
+          xHit = true;
+          break;
+        }
+      }
+      if (!xHit) continue;
+      const bb = ry + rh;
+      if (bb <= y + EPS && bb >= bestY - EPS) {
+        if (!hit || bb > bestY) {
+          bestY = bb;
+          hit = true;
+        }
       }
     }
-    return { y: y + bestDy, vy: hit ? 0.0 : vy, grounded: false };
+    return { y: bestY, vy: hit ? 0.0 : vy, grounded: false };
   }
 
   function resolveSafeY(x, targetY, solidRects) {
@@ -9660,7 +9591,7 @@ const EmulatorTab = (() => {
           deathFlashOn: false,
           rideColX: anchor.colX,
           rideTopY: anchor.topY,
-          aliveTimer: isAlive ? randomAliveInterval() : 0.0,
+          aliveTimer: isMonster ? randomMonsterJumpInterval() : (isAlive ? randomAliveInterval() : 0.0),
         };
       });
   }
@@ -9830,14 +9761,8 @@ const EmulatorTab = (() => {
     return false;
   }
 
-  function attachItemCarry(carrier, item, solidRects, wrapX) {
+  function attachItemCarry(carrier, item, wrapX) {
     if (carrier.carrying !== null || item.carriedBy !== null) return false;
-    let itemX = carrier.x + (CUBE_SIZE - item.width) * 0.5;
-    if (wrapX) itemX = ((itemX % WIDTH) + WIDTH) % WIDTH;
-    const itemY = carrier.y - item.height;
-    if (itemY < MIN_Y || hasRectSolidOverlap(itemX, itemY, item.width, item.height, solidRects, wrapX)) {
-      return false;
-    }
     carrier.carrying = item;
     item.carriedBy = carrier;
     syncItemToCarrier(item, carrier, wrapX);
@@ -10033,7 +9958,7 @@ const EmulatorTab = (() => {
           const jumpVy = item.isMonster ? MONSTER_JUMP_VY : ALIVE_BOUNCE_VY;
           item.vy = -jumpVy;
           item.grounded = false;
-          item.aliveTimer = randomAliveInterval();
+          item.aliveTimer = item.isMonster ? randomMonsterJumpInterval() : randomAliveInterval();
         }
       }
       if (item.isMonster && item.grounded && !item.thrownArmed) {
@@ -10340,7 +10265,7 @@ const EmulatorTab = (() => {
           if (target.isRideable) {
             attachRide(p, target, solidRects, rt.wrapX);
           } else {
-            attachItemCarry(p, target, solidRects, rt.wrapX);
+            attachItemCarry(p, target, rt.wrapX);
           }
         }
       }
@@ -10369,11 +10294,8 @@ const EmulatorTab = (() => {
         mount.flipX = mount.facing !== mount.spriteFacing;
       }
     } else {
-      const extraBox = p.carrying
-        ? { ox: (CUBE_SIZE - p.carrying.width) * 0.5, oy: -p.carrying.height, w: p.carrying.width, h: p.carrying.height }
-        : null;
       p.vx = applyHorizontalVelocity(p.vx, moveX, p.grounded, clampedDt);
-      const hRes = applyHorizontalStep(p.x, p.y, p.vx, clampedDt, solidRects, rt.wrapX, extraBox);
+      const hRes = applyHorizontalStep(p.x, p.y, p.vx, clampedDt, solidRects, rt.wrapX);
       p.x = hRes.x;
       p.vx = hRes.vx;
 
@@ -10386,7 +10308,7 @@ const EmulatorTab = (() => {
       }
 
       p.vy = Math.min(p.vy + GRAVITY * clampedDt, MAX_FALL_SPEED);
-      const vRes = applyVerticalStep(p.x, p.y, p.vy, clampedDt, solidRects, rt.wrapX, extraBox);
+      const vRes = applyVerticalStep(p.x, p.y, p.vy, clampedDt, solidRects, rt.wrapX);
       p.y = vRes.y;
       p.vy = vRes.vy;
       p.grounded = vRes.grounded;
@@ -10540,7 +10462,7 @@ const EmulatorTab = (() => {
     }
     // 1b. Background items
     for (const item of rt.items) {
-      if (item.layer === "background") drawItem(item);
+      if (item.layer === "background" && item.carriedBy === null) drawItem(item);
     }
     // 2. Player (P1 only)
     drawPlayer(rt.player);
@@ -10551,7 +10473,7 @@ const EmulatorTab = (() => {
     }
     // 4. Foreground items
     for (const item of rt.items) {
-      if (item.layer !== "background") drawItem(item);
+      if (item.layer !== "background" || item.carriedBy !== null) drawItem(item);
     }
     // 5. Optional hitbox debug overlay
     if (el.chkDebug.checked) {

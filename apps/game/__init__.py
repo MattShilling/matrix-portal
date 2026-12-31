@@ -210,7 +210,7 @@ def run():
                 if item.is_rideable:
                     attach_ride(player, item, solid_rects, wrap_x=wrap_x)
                 else:
-                    attach_item_carry(player, item, solid_rects, wrap_x=wrap_x)
+                    attach_item_carry(player, item, wrap_x=wrap_x)
                 continue
             other = players[1 - i]
             if (
@@ -279,7 +279,7 @@ def run():
             )
             clear_hearts(hearts)
             sync_interactables(interactables)
-            sync_items(items, wrap_x=wrap_x)
+            sync_items(graphics, items, wrap_x=wrap_x)
             for j in (0, 1):
                 pj = players[j]
                 sync_player(
@@ -296,7 +296,7 @@ def run():
                 interactables, players, dt, wrap_x=wrap_x, items=items
             )
             sync_interactables(interactables)
-            sync_items(items, wrap_x=wrap_x)
+            sync_items(graphics, items, wrap_x=wrap_x)
             update_hearts(hearts, dt)
             for j in (0, 1):
                 pj = players[j]

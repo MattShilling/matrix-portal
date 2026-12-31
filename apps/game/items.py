@@ -43,6 +43,8 @@ class Item:
         self.vy = 0.0
         self.grounded = False
         self.id = placement.id
+        self.layer = placement.layer
+        self.render_in_fg = False
         self.carried_by = None
         self.ridden_by = None
         self.is_item = True
@@ -72,14 +74,18 @@ class Item:
             if self.is_rideable
             else (self.width // 2, 0)
         )
-        self.alive_timer = (
-            random.uniform(
+        if self.is_monster:
+            self.alive_timer = random.uniform(
+                config.MONSTER_JUMP_MIN_INTERVAL,
+                config.MONSTER_JUMP_MAX_INTERVAL,
+            )
+        elif self.is_alive:
+            self.alive_timer = random.uniform(
                 config.ALIVE_BOUNCE_MIN_INTERVAL,
                 config.ALIVE_BOUNCE_MAX_INTERVAL,
             )
-            if self.is_alive
-            else 0.0
-        )
+        else:
+            self.alive_timer = 0.0
         self.tile_grid = None
         self.wrap_sprite = None
 
@@ -264,19 +270,11 @@ def detach_ride(player, item, solid_rects=(), wrap_x=True, prefer_dir=0):
     return False
 
 
-def attach_item_carry(carrier, item, solid_rects=(), wrap_x=True):
+def attach_item_carry(carrier, item, wrap_x=True):
     if (
         carrier.carrying is not None
         or carrier.carried_by is not None
         or item.carried_by is not None
-    ):
-        return False
-    item_x = carrier.x + (config.CUBE_SIZE - item.width) * 0.5
-    if wrap_x:
-        item_x %= config.WIDTH
-    item_y = carrier.y - item.height
-    if item_y < float(config.MIN_Y) or has_rect_solid_overlap(
-        item_x, item_y, item.width, item.height, solid_rects, wrap_x=wrap_x
     ):
         return False
     carrier.carrying = item
@@ -512,10 +510,16 @@ def update_items(items, dt, solid_rects=(), wrap_x=True):
                 )
                 item.vy = -jump_vy
                 item.grounded = False
-                item.alive_timer = random.uniform(
-                    config.ALIVE_BOUNCE_MIN_INTERVAL,
-                    config.ALIVE_BOUNCE_MAX_INTERVAL,
-                )
+                if item.is_monster:
+                    item.alive_timer = random.uniform(
+                        config.MONSTER_JUMP_MIN_INTERVAL,
+                        config.MONSTER_JUMP_MAX_INTERVAL,
+                    )
+                else:
+                    item.alive_timer = random.uniform(
+                        config.ALIVE_BOUNCE_MIN_INTERVAL,
+                        config.ALIVE_BOUNCE_MAX_INTERVAL,
+                    )
 
         if item.is_monster and item.grounded and not item.thrown_armed:
             item.vx = item.facing * config.MONSTER_MOVE_SPEED

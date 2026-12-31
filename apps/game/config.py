@@ -57,8 +57,10 @@ ALIVE_BOUNCE_VY = 20.0            # px/s upward hop (~2.1 px height)
 
 # Monster objects (alive items that walk around, take throw damage, and open doors on death)
 MONSTER_DEFAULT_HEALTH = 3
-MONSTER_MOVE_SPEED = 10.0         # px/s horizontal patrol speed
-MONSTER_JUMP_VY = 38.0            # px/s upward jump (~7.6 px height; 38.0 * 0.05 = 1.9 px < CUBE_SIZE)
+MONSTER_MOVE_SPEED = 22.0         # px/s horizontal patrol speed (22.0 * 0.05 = 1.1 px < CUBE_SIZE)
+MONSTER_JUMP_VY = 52.0            # px/s upward jump (~14.2 px height; 52.0 * 0.05 = 2.6 px < CUBE_SIZE)
+MONSTER_JUMP_MIN_INTERVAL = 0.6   # seconds between monster jumps
+MONSTER_JUMP_MAX_INTERVAL = 1.6   # seconds between monster jumps
 MONSTER_DEATH_FLOAT_SPEED = 18.0  # px/s upward float speed while dying
 MONSTER_DEATH_FLASH_INTERVAL = 0.06  # seconds per rapid flash toggle
 

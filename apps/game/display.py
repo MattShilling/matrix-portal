@@ -214,10 +214,12 @@ def _build_item_groups(items, resource_cache, wrap_x=True):
     bg_items = []
     fg_items = []
     for item in items:
-        if item.placement.layer == "background":
-            bg_items.append(item)
-        else:
+        if item.carried_by is not None or item.layer != "background":
+            item.render_in_fg = True
             fg_items.append(item)
+        else:
+            item.render_in_fg = False
+            bg_items.append(item)
     return (
         _build_item_group(bg_items, resource_cache, wrap_x=wrap_x),
         _build_item_group(fg_items, resource_cache, wrap_x=wrap_x),
@@ -231,9 +233,22 @@ def load_level_items(graphics, items, wrap_x=True):
     root[_LAYER_FG_ITEMS] = fg_item_group
 
 
-def sync_items(items, wrap_x=True):
+def sync_items(graphics, items, wrap_x=True):
+    root = graphics.display.root_group
+    bg_group = root[_LAYER_BG_ITEMS]
+    fg_group = root[_LAYER_FG_ITEMS]
     for item in items:
         _sync_item_sprite(item, wrap_x=wrap_x)
+        want_fg = item.carried_by is not None or item.layer != "background"
+        if item.tile_grid is not None and want_fg != item.render_in_fg:
+            src = fg_group if item.render_in_fg else bg_group
+            dst = fg_group if want_fg else bg_group
+            src.remove(item.tile_grid)
+            dst.append(item.tile_grid)
+            if item.wrap_sprite is not None:
+                src.remove(item.wrap_sprite)
+                dst.append(item.wrap_sprite)
+            item.render_in_fg = want_fg
 
 
 def load_level_display(graphics, level, interactables=None, items=None, wrap_x=True):
