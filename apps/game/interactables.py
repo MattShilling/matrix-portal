@@ -177,7 +177,19 @@ def update_interactables(state, players, dt, wrap_x=True, items=()):
             ) or player_overlaps_rects(p1, door.solid_rects, wrap_x=wrap_x):
                 new_open = True
             else:
-                new_open = False
+                new_open = any(
+                    not item.dead
+                    and item.carried_by is None
+                    and rect_overlaps_rects(
+                        item.x,
+                        item.y,
+                        item.width,
+                        item.height,
+                        door.solid_rects,
+                        wrap_x=wrap_x,
+                    )
+                    for item in items
+                )
         else:
             new_open = False
 

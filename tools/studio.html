@@ -8935,7 +8935,7 @@ const EmulatorTab = (() => {
   const ALIVE_BOUNCE_MAX_INTERVAL = 3.5;
   const ALIVE_BOUNCE_VY = 20.0;
   const MONSTER_DEFAULT_HEALTH = 3;
-  const MONSTER_MOVE_SPEED = 34.0;
+  const MONSTER_MOVE_SPEED = 25.0;
   const MONSTER_JUMP_VY = 68.0;
   const MONSTER_JUMP_MIN_INTERVAL = 0.35;
   const MONSTER_JUMP_MAX_INTERVAL = 0.95;
@@ -9403,14 +9403,28 @@ const EmulatorTab = (() => {
       if (wantOpen) {
         newOpen = true;
       } else if (door.open && door.solidRects.length > 0) {
-        newOpen = rectOverlapsRects(
-          player.x,
-          player.y,
-          CUBE_SIZE,
-          CUBE_SIZE,
-          door.solidRects,
-          wrapX
-        );
+        newOpen =
+          rectOverlapsRects(
+            player.x,
+            player.y,
+            CUBE_SIZE,
+            CUBE_SIZE,
+            door.solidRects,
+            wrapX
+          ) ||
+          items.some(
+            (item) =>
+              !item.dead &&
+              item.carriedBy === null &&
+              rectOverlapsRects(
+                item.x,
+                item.y,
+                item.width,
+                item.height,
+                door.solidRects,
+                wrapX
+              )
+          );
       }
       if (newOpen !== door.open) {
         door.open = newOpen;

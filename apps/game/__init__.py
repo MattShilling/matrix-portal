@@ -60,14 +60,17 @@ def run():
     level_count = len(game.levels)
     wrap_x = level_count == 1
     level_index = 0
-    level = get_level(game.levels[level_index])
+    level_key = game.levels[level_index]
+    level = get_level(level_key)
     players = create_players(level.spawn_points)
     interactables = InteractableState(level)
     spawned_levels = set()
     parked_items = {}
     parked_toggles = {}
     defeated_monster_ids = set()
-    items = acquire_level_items(level, spawned_levels, parked_items)
+    items = acquire_level_items(
+        level, spawned_levels, parked_items, level_key=level_key
+    )
     graphics, hearts = setup_display(
         players, level, wrap_x=wrap_x, interactables=interactables, items=items
     )
@@ -287,21 +290,25 @@ def run():
                             transition, initiator = -1, p
                             break
         if transition != 0:
-            park_level_toggles(level.name, interactables, parked_toggles)
+            park_level_toggles(level_key, interactables, parked_toggles)
             defeated_monster_ids.update(interactables.activated_monster_ids)
-            carried_items = park_level_items(level.name, items, parked_items)
+            carried_items = park_level_items(level_key, items, parked_items)
             level_index = (level_index + transition) % level_count
-            next_name = game.levels[level_index]
+            level_key = game.levels[level_index]
             level = None
             interactables = None
             items = None
             gc.collect()
-            level = get_level(next_name)
+            level = get_level(level_key)
             interactables = InteractableState(level)
-            apply_parked_toggles(level.name, interactables, parked_toggles)
+            apply_parked_toggles(level_key, interactables, parked_toggles)
             interactables.activated_monster_ids.update(defeated_monster_ids)
             items = acquire_level_items(
-                level, spawned_levels, parked_items, carried_items
+                level,
+                spawned_levels,
+                parked_items,
+                carried_items,
+                level_key=level_key,
             )
             resolve_migrated_item_entries(items, interactables.active_solid_rects)
             other = players[1] if initiator is players[0] else players[0]

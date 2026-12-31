@@ -403,14 +403,17 @@ def park_level_items(level_name, items, parked_items):
     return carried
 
 
-def acquire_level_items(level, spawned_levels, parked_items, carried_items=()):
+def acquire_level_items(
+    level, spawned_levels, parked_items, carried_items=(), level_key=None
+):
     """Spawn a level's items at most once; otherwise restore parked items."""
-    if level.name in spawned_levels:
-        level_items = parked_items.pop(level.name, [])
+    key = level_key if level_key is not None else level.name
+    if key in spawned_levels:
+        level_items = parked_items.pop(key, [])
     else:
         level_items = create_items(level)
-        spawned_levels.add(level.name)
-        migrated = parked_items.pop(level.name, None)
+        spawned_levels.add(key)
+        migrated = parked_items.pop(key, None)
         if migrated:
             level_items = level_items + migrated
     if carried_items:
