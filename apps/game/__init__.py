@@ -19,7 +19,13 @@ from .display import (
 )
 from .games import get_game
 from .input import read_player_input
-from .interactables import InteractableState, rect_touches_rects, update_interactables
+from .interactables import (
+    InteractableState,
+    apply_parked_toggles,
+    park_level_toggles,
+    rect_touches_rects,
+    update_interactables,
+)
 from .items import (
     acquire_level_items,
     attach_item_carry,
@@ -28,6 +34,9 @@ from .items import (
     detach_ride,
     find_pickup_item,
     park_level_items,
+    park_migrating_monsters,
+    place_ridden_mount_on_transition,
+    resolve_migrated_item_entries,
     sync_carried_items,
     sync_riders,
     throw_item,
@@ -56,6 +65,8 @@ def run():
     interactables = InteractableState(level)
     spawned_levels = set()
     parked_items = {}
+    parked_toggles = {}
+    defeated_monster_ids = set()
     items = acquire_level_items(level, spawned_levels, parked_items)
     graphics, hearts = setup_display(
         players, level, wrap_x=wrap_x, interactables=interactables, items=items
@@ -245,14 +256,39 @@ def run():
                     spawn_heart(hearts, player, item, wrap_x=wrap_x)
                     break
 
+        block_left_exit = (not wrap_x) and (level_index == 0)
         transition, initiator = step_players(
             players,
             ((move_x[0], jump_held[0]), (move_x[1], jump_held[1])),
             dt,
             solid_rects,
             wrap_x=wrap_x,
+            block_left_exit=block_left_exit,
         )
+        if transition == 0:
+            sync_carried_items(items, wrap_x=wrap_x)
+            update_items(
+                items,
+                dt,
+                solid_rects=solid_rects,
+                wrap_x=wrap_x,
+                block_left_exit=block_left_exit,
+            )
+            if not wrap_x:
+                park_migrating_monsters(items, game.levels, level_index, parked_items)
+            sync_riders(items, wrap_x=wrap_x)
+            if not wrap_x:
+                for p in players:
+                    if p.riding is not None:
+                        if p.x >= float(config.WIDTH):
+                            transition, initiator = 1, p
+                            break
+                        if not block_left_exit and p.x + config.CUBE_SIZE <= 0.0:
+                            transition, initiator = -1, p
+                            break
         if transition != 0:
+            park_level_toggles(level.name, interactables, parked_toggles)
+            defeated_monster_ids.update(interactables.activated_monster_ids)
             carried_items = park_level_items(level.name, items, parked_items)
             level_index = (level_index + transition) % level_count
             next_name = game.levels[level_index]
@@ -262,14 +298,23 @@ def run():
             gc.collect()
             level = get_level(next_name)
             interactables = InteractableState(level)
+            apply_parked_toggles(level.name, interactables, parked_toggles)
+            interactables.activated_monster_ids.update(defeated_monster_ids)
             items = acquire_level_items(
                 level, spawned_levels, parked_items, carried_items
             )
+            resolve_migrated_item_entries(items, interactables.active_solid_rects)
             other = players[1] if initiator is players[0] else players[0]
             place_players_on_transition(
                 initiator, other, transition, interactables.active_solid_rects
             )
+            for p in (initiator, other):
+                if p.riding is not None:
+                    place_ridden_mount_on_transition(
+                        p, p.riding, interactables.active_solid_rects
+                    )
             sync_carried_items(items, wrap_x=wrap_x)
+            sync_riders(items, wrap_x=wrap_x)
             load_level_display(
                 graphics,
                 level,
@@ -289,9 +334,6 @@ def run():
                 )
             print("Level:", level.name)
         else:
-            sync_carried_items(items, wrap_x=wrap_x)
-            update_items(items, dt, solid_rects=solid_rects, wrap_x=wrap_x)
-            sync_riders(items, wrap_x=wrap_x)
             update_interactables(
                 interactables, players, dt, wrap_x=wrap_x, items=items
             )

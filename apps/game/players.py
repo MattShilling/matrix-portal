@@ -4,6 +4,7 @@ from .physics import (
     has_solid_overlap,
     is_grounded_at,
     rects_overlap,
+    resolve_entry_x,
     resolve_facing_dir,
     resolve_safe_y,
 )
@@ -143,7 +144,8 @@ def throw_player(carrier, carried, dir_x=0):
 def place_players_on_transition(initiator, other, direction, solid_rects=()):
     size = config.CUBE_SIZE
     eps = config.EPS
-    entry_x = 0.0 if direction > 0 else float(config.WIDTH - size)
+    raw_entry_x = 0.0 if direction > 0 else float(config.WIDTH - size)
+    entry_x = resolve_entry_x(raw_entry_x, initiator.y, direction, solid_rects)
     init_y = resolve_safe_y(entry_x, initiator.y, solid_rects)
 
     if init_y < float(config.MIN_Y + size):

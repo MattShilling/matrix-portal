@@ -50,6 +50,8 @@ class Item:
         self.is_item = True
         self.is_rideable = placement.role == "rideable"
         self.is_monster = placement.role == "monster"
+        self.activated = False
+        self.entry_side = None
         self.is_alive = placement.role in ("alive", "rideable", "monster")
         self.sprite_facing = -1 if placement.facing == "left" else 1
         self.facing = self.sprite_facing
@@ -270,6 +272,33 @@ def detach_ride(player, item, solid_rects=(), wrap_x=True, prefer_dir=0):
     return False
 
 
+def place_ridden_mount_on_transition(player, mount, solid_rects=()):
+    col = (mount.width - 1 - mount.ride_col_x) if mount.flip_x else mount.ride_col_x
+    mount.x = player.x - col + (config.CUBE_SIZE - 1) * 0.5
+    mount_y = player.y + config.CUBE_SIZE - mount.ride_top_y
+    mount_y = max(float(config.MIN_Y), min(mount_y, float(config.HEIGHT - mount.height)))
+    for _ in range(config.HEIGHT):
+        min_ry = None
+        for rx, ry, rw, rh in solid_rects:
+            if rects_overlap(
+                mount.x, mount_y, mount.width, mount.height, rx, ry, rw, rh, config.EPS
+            ):
+                if min_ry is None or ry < min_ry:
+                    min_ry = ry
+        if min_ry is None:
+            break
+        mount_y = float(min_ry - mount.height)
+        if mount_y <= float(config.MIN_Y):
+            mount_y = float(config.MIN_Y)
+            break
+    mount.y = mount_y
+    mount.vy = 0.0
+    mount.grounded = is_rect_grounded_at(
+        mount.x, mount.y, mount.width, mount.height, solid_rects, wrap_x=False
+    )
+    sync_rider_to_item(player, mount, wrap_x=False)
+
+
 def attach_item_carry(carrier, item, wrap_x=True):
     if (
         carrier.carrying is not None
@@ -359,17 +388,14 @@ def throw_item(carrier, item, dir_x=0, solid_rects=(), wrap_x=True):
 
 
 def park_level_items(level_name, items, parked_items):
-    """Detach display/placement refs on leaving a level; return carried items."""
+    """Detach display/placement refs on leaving a level; return carried/ridden items."""
     carried = []
     staying = []
     for item in items:
-        if item.ridden_by is not None:
-            item.ridden_by.riding = None
-            item.ridden_by = None
         item.tile_grid = None
         item.wrap_sprite = None
         item.placement = None
-        if item.carried_by is not None:
+        if item.carried_by is not None or item.ridden_by is not None:
             carried.append(item)
         else:
             staying.append(item)
@@ -384,12 +410,114 @@ def acquire_level_items(level, spawned_levels, parked_items, carried_items=()):
     else:
         level_items = create_items(level)
         spawned_levels.add(level.name)
+        migrated = parked_items.pop(level.name, None)
+        if migrated:
+            level_items = level_items + migrated
     if carried_items:
         level_items = level_items + list(carried_items)
+    for item in level_items:
+        if item.is_monster:
+            item.activated = True
     return level_items
 
 
-def _resolve_item_horiz(x, y, w, h, dx, solid_rects, wrap_x):
+def park_migrating_monsters(items, game_levels, level_index, parked_items):
+    """Move activated living monsters that exited a level edge into the adjacent level's parked items."""
+    level_count = len(game_levels)
+    if level_count <= 1:
+        return False
+    remaining = []
+    moved = False
+    for item in items:
+        can_migrate = (
+            item.is_monster
+            and item.activated
+            and not item.thrown_armed
+            and item.ridden_by is None
+            and item.carried_by is None
+            and not item.dying
+            and not item.dead
+        )
+        target_level = None
+        if can_migrate and level_index > 0 and item.x + item.width <= 0.0:
+            target_level = game_levels[(level_index - 1) % level_count]
+            item.x = float(config.WIDTH - item.width)
+            item.facing = -1
+            item.vx = -config.MONSTER_MOVE_SPEED
+            item.entry_side = "right"
+        elif can_migrate and item.x >= float(config.WIDTH):
+            target_level = game_levels[(level_index + 1) % level_count]
+            item.x = 0.0
+            item.facing = 1
+            item.vx = config.MONSTER_MOVE_SPEED
+            item.entry_side = "left"
+
+        if target_level is not None:
+            if item.tile_grid is not None:
+                item.tile_grid.hidden = True
+            if item.wrap_sprite is not None:
+                item.wrap_sprite.hidden = True
+            item.tile_grid = None
+            item.wrap_sprite = None
+            item.placement = None
+            item.y = max(
+                float(config.MIN_Y),
+                min(item.y, float(config.HEIGHT - item.height)),
+            )
+            item.flip_x = item.facing != item.sprite_facing
+            existing = parked_items.get(target_level)
+            if existing is None:
+                parked_items[target_level] = [item]
+            else:
+                existing.append(item)
+            moved = True
+        else:
+            remaining.append(item)
+    if moved:
+        items[:] = remaining
+    return moved
+
+
+def resolve_migrated_item_entries(items, solid_rects):
+    """Push migrated monsters inward past full-height/ceiling-attached blockers on entry."""
+    for item in items:
+        side = item.entry_side
+        if side is None:
+            continue
+        item.entry_side = None
+        w = item.width
+        h = item.height
+        max_x = float(config.WIDTH - w)
+        x = max(0.0, min(item.x, max_x))
+        y = max(float(config.MIN_Y), min(item.y, float(config.HEIGHT - h)))
+        for _ in range(config.WIDTH):
+            shift_x = None
+            for rx, ry, rw, rh in solid_rects:
+                if not rects_overlap(x, y, w, h, rx, ry, rw, rh, config.EPS):
+                    continue
+                if ry - h >= config.MIN_Y:
+                    continue
+                if side == "right":
+                    cand = float(rx - w)
+                    if shift_x is None or cand < shift_x:
+                        shift_x = cand
+                else:
+                    cand = float(rx + rw)
+                    if shift_x is None or cand > shift_x:
+                        shift_x = cand
+            if shift_x is None:
+                break
+            if shift_x < 0.0 or shift_x > max_x:
+                x = max(0.0, min(shift_x, max_x))
+                break
+            x = shift_x
+        item.x = x
+        item.y = y
+
+
+def _resolve_item_horiz(
+    x, y, w, h, dx, solid_rects, wrap_x, allow_exit=False, allow_left_exit=True
+):
     if dx == 0.0:
         return x, False
     eps = config.EPS
@@ -406,7 +534,7 @@ def _resolve_item_horiz(x, y, w, h, dx, solid_rects, wrap_x):
                 if bx >= x + w - eps and bx < best_x + w:
                     best_x = bx - w
                     hit = True
-        if not wrap_x:
+        if not wrap_x and not allow_exit:
             max_x = float(config.WIDTH - w)
             if best_x > max_x:
                 best_x = max_x
@@ -420,7 +548,7 @@ def _resolve_item_horiz(x, y, w, h, dx, solid_rects, wrap_x):
                 if br <= x + eps and br > best_x:
                     best_x = br
                     hit = True
-        if not wrap_x and best_x < 0.0:
+        if not wrap_x and not allow_left_exit and best_x < 0.0:
             best_x = 0.0
             hit = True
     return best_x, hit
@@ -472,7 +600,7 @@ def _resolve_item_vert(x, y, w, h, dy, solid_rects, wrap_x):
     return best_y, hit, solid_hit
 
 
-def update_items(items, dt, solid_rects=(), wrap_x=True):
+def update_items(items, dt, solid_rects=(), wrap_x=True, block_left_exit=False):
     for item in items:
         if item.carried_by is not None or item.dead:
             continue
@@ -498,7 +626,12 @@ def update_items(items, dt, solid_rects=(), wrap_x=True):
         ):
             item.grounded = False
 
-        if item.is_alive and item.ridden_by is None and item.grounded:
+        if (
+            item.is_alive
+            and item.ridden_by is None
+            and item.grounded
+            and (not item.is_monster or item.activated)
+        ):
             item.alive_timer -= dt
             if item.alive_timer <= 0.0:
                 item.facing = -item.facing
@@ -521,7 +654,7 @@ def update_items(items, dt, solid_rects=(), wrap_x=True):
                         config.ALIVE_BOUNCE_MAX_INTERVAL,
                     )
 
-        if item.is_monster and item.grounded and not item.thrown_armed:
+        if item.is_monster and item.activated and item.grounded and not item.thrown_armed:
             item.vx = item.facing * config.MONSTER_MOVE_SPEED
             item.flip_x = item.facing != item.sprite_facing
         elif item.grounded and item.ridden_by is None:
@@ -532,8 +665,21 @@ def update_items(items, dt, solid_rects=(), wrap_x=True):
         v_solid_hit = False
         dx = item.vx * dt
         if dx != 0.0:
+            monster_can_roam = (
+                item.is_monster and item.activated and not item.thrown_armed
+            )
+            item_allow_exit = item.ridden_by is not None or monster_can_roam
+            item_allow_left_exit = (not block_left_exit) and item_allow_exit
             item.x, h_hit = _resolve_item_horiz(
-                item.x, item.y, w, h, dx, solid_rects, wrap_x
+                item.x,
+                item.y,
+                w,
+                h,
+                dx,
+                solid_rects,
+                wrap_x,
+                allow_exit=item_allow_exit,
+                allow_left_exit=item_allow_left_exit,
             )
             if h_hit:
                 if item.ridden_by is not None:

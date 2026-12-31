@@ -40,6 +40,47 @@ class InteractableState:
         self.static_solid_rects = level.static_solid_rects
         self.active_solid_rects = level.solid_rects
 
+def _rebuild_active_solid_rects(state):
+    rects = list(state.static_solid_rects)
+    for door in state.doors:
+        if not door.open:
+            rects.extend(door.solid_rects)
+    state.active_solid_rects = tuple(rects)
+
+
+def park_level_toggles(level_name, interactables, parked_toggles):
+    """Save active toggle switch IDs for a level without retaining display/placement refs."""
+    if interactables is None:
+        return
+    active_ids = {
+        sw.id
+        for sw in interactables.switches
+        if sw.mode == "toggle" and sw.id and sw.active
+    }
+    if active_ids:
+        parked_toggles[level_name] = active_ids
+    else:
+        parked_toggles.pop(level_name, None)
+
+
+def apply_parked_toggles(level_name, interactables, parked_toggles):
+    """Restore saved toggle switch states and open linked doors on entering a level."""
+    active_ids = parked_toggles.get(level_name)
+    if not active_ids:
+        return False
+    for sw in interactables.switches:
+        if sw.mode == "toggle" and sw.id in active_ids:
+            sw.active = True
+    doors_changed = False
+    for door in interactables.doors:
+        sw = interactables.switches_by_id.get(door.switch_id) if door.switch_id else None
+        if sw is not None and sw.mode == "toggle" and sw.active and not door.open:
+            door.open = True
+            doors_changed = True
+    if doors_changed:
+        _rebuild_active_solid_rects(interactables)
+    return doors_changed
+
 
 def rect_overlaps_rects(ax, ay, aw, ah, rects, wrap_x=True):
     if not rects:
@@ -145,10 +186,6 @@ def update_interactables(state, players, dt, wrap_x=True, items=()):
             doors_changed = True
 
     if doors_changed:
-        rects = list(state.static_solid_rects)
-        for door in state.doors:
-            if not door.open:
-                rects.extend(door.solid_rects)
-        state.active_solid_rects = tuple(rects)
+        _rebuild_active_solid_rects(state)
 
     return doors_changed

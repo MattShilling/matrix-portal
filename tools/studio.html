@@ -8935,10 +8935,10 @@ const EmulatorTab = (() => {
   const ALIVE_BOUNCE_MAX_INTERVAL = 3.5;
   const ALIVE_BOUNCE_VY = 20.0;
   const MONSTER_DEFAULT_HEALTH = 3;
-  const MONSTER_MOVE_SPEED = 22.0;
-  const MONSTER_JUMP_VY = 52.0;
-  const MONSTER_JUMP_MIN_INTERVAL = 0.6;
-  const MONSTER_JUMP_MAX_INTERVAL = 1.6;
+  const MONSTER_MOVE_SPEED = 34.0;
+  const MONSTER_JUMP_VY = 68.0;
+  const MONSTER_JUMP_MIN_INTERVAL = 0.35;
+  const MONSTER_JUMP_MAX_INTERVAL = 0.95;
   const MONSTER_DEATH_FLOAT_SPEED = 18.0;
   const MONSTER_DEATH_FLASH_INTERVAL = 0.06;
   function randomAliveInterval() {
@@ -8996,6 +8996,8 @@ const EmulatorTab = (() => {
     player: null,
     items: [],
     parkedItems: new Map(),
+    parkedToggles: new Map(),
+    defeatedMonsterIds: new Set(),
     spawnedLevels: new Set(),
     rafId: 0,
     lastTime: 0,
@@ -9265,6 +9267,38 @@ const EmulatorTab = (() => {
     state.activeSolidRects = rects;
   }
 
+  function parkLevelToggles(levelKey, interactables, parkedToggles) {
+    if (!interactables) return;
+    const activeIds = new Set();
+    for (const sw of interactables.switches) {
+      if (sw.mode === "toggle" && sw.id && sw.active) {
+        activeIds.add(sw.id);
+      }
+    }
+    if (activeIds.size > 0) parkedToggles.set(levelKey, activeIds);
+    else parkedToggles.delete(levelKey);
+  }
+
+  function applyParkedToggles(levelKey, interactables, parkedToggles) {
+    const activeIds = parkedToggles.get(levelKey);
+    if (!activeIds || activeIds.size === 0) return false;
+    for (const sw of interactables.switches) {
+      if (sw.mode === "toggle" && activeIds.has(sw.id)) {
+        sw.active = true;
+      }
+    }
+    let doorsChanged = false;
+    for (const door of interactables.doors) {
+      const sw = door.switchId ? interactables.switchesById.get(door.switchId) : null;
+      if (sw && sw.mode === "toggle" && sw.active && !door.open) {
+        door.open = true;
+        doorsChanged = true;
+      }
+    }
+    if (doorsChanged) rebuildActiveSolidRects(interactables);
+    return doorsChanged;
+  }
+
   function hasRectSolidOverlap(x, y, w, h, solidRects, wrapX) {
     if (!solidRects || solidRects.length === 0) return false;
     const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
@@ -9413,7 +9447,7 @@ const EmulatorTab = (() => {
     return approach(vx, 0.0, drag * dt);
   }
 
-  function applyHorizontalStep(x, y, vx, dt, solidRects, wrapX) {
+  function applyHorizontalStep(x, y, vx, dt, solidRects, wrapX, blockLeftExit = false) {
     const dx = vx * dt;
     if (dx === 0.0) return { x, vx, transition: 0 };
     const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
@@ -9448,6 +9482,9 @@ const EmulatorTab = (() => {
     if (wrapX) {
       const wrapped = ((bestX % WIDTH) + WIDTH) % WIDTH;
       return { x: wrapped, vx: nextVx, transition: 0 };
+    }
+    if (blockLeftExit && bestX < 0.0) {
+      return { x: 0.0, vx: 0.0, transition: 0 };
     }
     if (bestX >= WIDTH) {
       return { x: bestX, vx: nextVx, transition: 1 };
@@ -9513,22 +9550,44 @@ const EmulatorTab = (() => {
 
   function resolveSafeY(x, targetY, solidRects) {
     let y = Math.max(MIN_Y, Math.min(HEIGHT - CUBE_SIZE, targetY));
-    for (let i = 0; i < 4; i++) {
-      let moved = false;
+    for (let i = 0; i < HEIGHT; i++) {
+      let minRy = null;
       for (const [rx, ry, rw, rh] of solidRects) {
         if (rectsOverlap(x, y, CUBE_SIZE, CUBE_SIZE, rx, ry, rw, rh, EPS)) {
-          const above = ry - CUBE_SIZE;
-          if (above >= MIN_Y) {
-            y = above;
-          } else {
-            y = Math.min(HEIGHT - CUBE_SIZE, ry + rh);
-          }
-          moved = true;
+          if (minRy === null || ry < minRy) minRy = ry;
         }
       }
-      if (!moved) break;
+      if (minRy === null) return y;
+      y = minRy - CUBE_SIZE;
+      if (y < MIN_Y) return MIN_Y;
     }
-    return y;
+    return Math.max(MIN_Y, Math.min(HEIGHT - CUBE_SIZE, y));
+  }
+
+  function resolveEntryX(entryX, targetY, direction, solidRects) {
+    const maxX = WIDTH - CUBE_SIZE;
+    let x = Math.max(0.0, Math.min(maxX, entryX));
+    const probeY = Math.max(MIN_Y, Math.min(HEIGHT - CUBE_SIZE, targetY));
+    for (let i = 0; i < WIDTH; i++) {
+      let shiftX = null;
+      for (const [rx, ry, rw, rh] of solidRects) {
+        if (!rectsOverlap(x, probeY, CUBE_SIZE, CUBE_SIZE, rx, ry, rw, rh, EPS)) {
+          continue;
+        }
+        if (ry - CUBE_SIZE >= MIN_Y) continue;
+        if (direction < 0) {
+          const cand = rx - CUBE_SIZE;
+          if (shiftX === null || cand < shiftX) shiftX = cand;
+        } else {
+          const cand = rx + rw;
+          if (shiftX === null || cand > shiftX) shiftX = cand;
+        }
+      }
+      if (shiftX === null) return x;
+      if (shiftX < 0.0 || shiftX > maxX) return Math.max(0.0, Math.min(maxX, shiftX));
+      x = shiftX;
+    }
+    return Math.max(0.0, Math.min(maxX, x));
   }
 
   function computeRideAnchor(pixels, width, height) {
@@ -9577,6 +9636,8 @@ const EmulatorTab = (() => {
           riddenBy: null,
           isRideable,
           isMonster,
+          activated: false,
+          entrySide: null,
           isAlive,
           spriteFacing,
           facing: spriteFacing,
@@ -9600,11 +9661,7 @@ const EmulatorTab = (() => {
     const carried = [];
     const staying = [];
     for (const item of items) {
-      if (item.riddenBy !== null) {
-        item.riddenBy.riding = null;
-        item.riddenBy = null;
-      }
-      if (item.carriedBy !== null) carried.push(item);
+      if (item.carriedBy !== null || item.riddenBy !== null) carried.push(item);
       else staying.push(item);
     }
     parkedItems.set(levelKey, staying);
@@ -9619,8 +9676,104 @@ const EmulatorTab = (() => {
     } else {
       levelItems = createItemsFromLevel(level);
       spawnedLevels.add(level.key);
+      const migrated = parkedItems.get(level.key);
+      if (migrated && migrated.length > 0) {
+        levelItems = levelItems.concat(migrated);
+        parkedItems.delete(level.key);
+      }
     }
-    return carriedItems.length > 0 ? levelItems.concat(carriedItems) : levelItems;
+    if (carriedItems.length > 0) {
+      levelItems = levelItems.concat(carriedItems);
+    }
+    for (const item of levelItems) {
+      if (item.isMonster) item.activated = true;
+    }
+    return levelItems;
+  }
+
+  function parkMigratingMonsters(items, levels, levelIndex, parkedItems) {
+    const levelCount = levels.length;
+    if (levelCount <= 1) return false;
+    const remaining = [];
+    let moved = false;
+    for (const item of items) {
+      const canMigrate =
+        item.isMonster &&
+        item.activated &&
+        !item.thrownArmed &&
+        item.riddenBy === null &&
+        item.carriedBy === null &&
+        !item.dying &&
+        !item.dead;
+      let targetLevel = null;
+      if (canMigrate && levelIndex > 0 && item.x + item.width <= 0.0) {
+        targetLevel = levels[(levelIndex - 1 + levelCount) % levelCount];
+        item.x = WIDTH - item.width;
+        item.facing = -1;
+        item.vx = -MONSTER_MOVE_SPEED;
+        item.entrySide = "right";
+      } else if (canMigrate && item.x >= WIDTH) {
+        targetLevel = levels[(levelIndex + 1) % levelCount];
+        item.x = 0.0;
+        item.facing = 1;
+        item.vx = MONSTER_MOVE_SPEED;
+        item.entrySide = "left";
+      }
+
+      if (targetLevel !== null) {
+        item.y = Math.max(MIN_Y, Math.min(item.y, HEIGHT - item.height));
+        item.flipX = item.facing !== item.spriteFacing;
+        let existing = parkedItems.get(targetLevel);
+        if (!existing) {
+          existing = [];
+          parkedItems.set(targetLevel, existing);
+        }
+        existing.push(item);
+        moved = true;
+      } else {
+        remaining.push(item);
+      }
+    }
+    if (moved) {
+      items.length = 0;
+      for (const item of remaining) items.push(item);
+    }
+    return moved;
+  }
+
+  function resolveMigratedItemEntries(items, solidRects) {
+    for (const item of items) {
+      const side = item.entrySide;
+      if (side === null) continue;
+      item.entrySide = null;
+      const w = item.width;
+      const h = item.height;
+      const maxX = WIDTH - w;
+      let x = Math.max(0.0, Math.min(item.x, maxX));
+      const y = Math.max(MIN_Y, Math.min(item.y, HEIGHT - h));
+      for (let i = 0; i < WIDTH; i++) {
+        let shiftX = null;
+        for (const [rx, ry, rw, rh] of solidRects) {
+          if (!rectsOverlap(x, y, w, h, rx, ry, rw, rh, EPS)) continue;
+          if (ry - h >= MIN_Y) continue;
+          if (side === "right") {
+            const cand = rx - w;
+            if (shiftX === null || cand < shiftX) shiftX = cand;
+          } else {
+            const cand = rx + rw;
+            if (shiftX === null || cand > shiftX) shiftX = cand;
+          }
+        }
+        if (shiftX === null) break;
+        if (shiftX < 0.0 || shiftX > maxX) {
+          x = Math.max(0.0, Math.min(shiftX, maxX));
+          break;
+        }
+        x = shiftX;
+      }
+      item.x = x;
+      item.y = y;
+    }
   }
 
   function playerTouchesItem(player, item, wrapX) {
@@ -9707,6 +9860,31 @@ const EmulatorTab = (() => {
         syncRiderToItem(item.riddenBy, item, wrapX);
       }
     }
+  }
+
+  function placeRiddenMountOnTransition(player, mount, solidRects) {
+    const col = mount.flipX ? mount.width - 1 - mount.rideColX : mount.rideColX;
+    mount.x = player.x - col + (CUBE_SIZE - 1) * 0.5;
+    let mountY = player.y + CUBE_SIZE - mount.rideTopY;
+    mountY = Math.max(MIN_Y, Math.min(mountY, HEIGHT - mount.height));
+    for (let i = 0; i < HEIGHT; i++) {
+      let minRy = null;
+      for (const [rx, ry, rw, rh] of solidRects) {
+        if (rectsOverlap(mount.x, mountY, mount.width, mount.height, rx, ry, rw, rh, EPS)) {
+          if (minRy === null || ry < minRy) minRy = ry;
+        }
+      }
+      if (minRy === null) break;
+      mountY = minRy - mount.height;
+      if (mountY <= MIN_Y) {
+        mountY = MIN_Y;
+        break;
+      }
+    }
+    mount.y = mountY;
+    mount.vy = 0.0;
+    mount.grounded = isRectGroundedAt(mount.x, mount.y, mount.width, mount.height, solidRects, false);
+    syncRiderToItem(player, mount, false);
   }
 
   function attachRide(player, item, solidRects, wrapX) {
@@ -9832,7 +10010,7 @@ const EmulatorTab = (() => {
     }
   }
 
-  function resolveItemHoriz(x, y, w, h, dx, solidRects, wrapX) {
+  function resolveItemHoriz(x, y, w, h, dx, solidRects, wrapX, allowExit = false, allowLeftExit = true) {
     if (dx === 0.0) return { x, hit: false };
     const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
     let bestX = x + dx;
@@ -9848,7 +10026,7 @@ const EmulatorTab = (() => {
           }
         }
       }
-      if (!wrapX && bestX > WIDTH - w) {
+      if (!wrapX && !allowExit && bestX > WIDTH - w) {
         bestX = WIDTH - w;
         hit = true;
       }
@@ -9863,7 +10041,7 @@ const EmulatorTab = (() => {
           }
         }
       }
-      if (!wrapX && bestX < 0.0) {
+      if (!wrapX && !allowLeftExit && bestX < 0.0) {
         bestX = 0.0;
         hit = true;
       }
@@ -9923,7 +10101,7 @@ const EmulatorTab = (() => {
     return { y: bestY, hit, solidHit };
   }
 
-  function updateItems(items, dt, solidRects, wrapX) {
+  function updateItems(items, dt, solidRects, wrapX, blockLeftExit = false) {
     for (const item of items) {
       if (item.carriedBy !== null || item.dead) continue;
       const w = item.width;
@@ -9950,7 +10128,12 @@ const EmulatorTab = (() => {
       if (item.grounded && !isRectGroundedAt(item.x, item.y, w, h, solidRects, wrapX)) {
         item.grounded = false;
       }
-      if (item.isAlive && item.riddenBy === null && item.grounded) {
+      if (
+        item.isAlive &&
+        item.riddenBy === null &&
+        item.grounded &&
+        (!item.isMonster || item.activated)
+      ) {
         item.aliveTimer -= dt;
         if (item.aliveTimer <= 0.0) {
           item.facing = -item.facing;
@@ -9961,7 +10144,7 @@ const EmulatorTab = (() => {
           item.aliveTimer = item.isMonster ? randomMonsterJumpInterval() : randomAliveInterval();
         }
       }
-      if (item.isMonster && item.grounded && !item.thrownArmed) {
+      if (item.isMonster && item.activated && item.grounded && !item.thrownArmed) {
         item.vx = item.facing * MONSTER_MOVE_SPEED;
         item.flipX = item.facing !== item.spriteFacing;
       } else if (item.grounded && item.riddenBy === null) {
@@ -9973,7 +10156,10 @@ const EmulatorTab = (() => {
       let vSolidHit = false;
       const dx = item.vx * dt;
       if (dx !== 0.0) {
-        const hRes = resolveItemHoriz(item.x, item.y, w, h, dx, solidRects, wrapX);
+        const monsterCanRoam = item.isMonster && item.activated && !item.thrownArmed;
+        const itemAllowExit = item.riddenBy !== null || monsterCanRoam;
+        const itemAllowLeftExit = !blockLeftExit && itemAllowExit;
+        const hRes = resolveItemHoriz(item.x, item.y, w, h, dx, solidRects, wrapX, itemAllowExit, itemAllowLeftExit);
         item.x = hRes.x;
         hHit = hRes.hit;
         if (hHit) {
@@ -10084,12 +10270,15 @@ const EmulatorTab = (() => {
     rt.levelIndex = index;
     rt.currentLevel = res.level;
     rt.interactables = createInteractableState(res.level);
+    applyParkedToggles(res.level.key, rt.interactables, rt.parkedToggles);
+    for (const id of rt.defeatedMonsterIds) rt.interactables.activatedMonsterIds.add(id);
     rt.items = acquireLevelItems(
       res.level,
       rt.spawnedLevels,
       rt.parkedItems,
       carriedItems || []
     );
+    resolveMigratedItemEntries(rt.items, rt.interactables.activeSolidRects);
 
     if (res.level.warnings.length > 0) {
       const unique = Array.from(new Set(res.level.warnings));
@@ -10117,7 +10306,8 @@ const EmulatorTab = (() => {
         prevThrowHeld: false,
       };
     } else {
-      const entryX = transitionDir > 0 ? 0.0 : WIDTH - CUBE_SIZE;
+      const rawEntryX = transitionDir > 0 ? 0.0 : WIDTH - CUBE_SIZE;
+      const entryX = resolveEntryX(rawEntryX, rt.player.y, transitionDir, rt.interactables.activeSolidRects);
       rt.player.x = entryX;
       rt.player.y = resolveSafeY(entryX, rt.player.y, rt.interactables.activeSolidRects);
       rt.player.jumpsLeft = MAX_JUMPS;
@@ -10129,7 +10319,11 @@ const EmulatorTab = (() => {
         rt.interactables.activeSolidRects,
         rt.wrapX
       );
+      if (rt.player.riding !== null) {
+        placeRiddenMountOnTransition(rt.player, rt.player.riding, rt.interactables.activeSolidRects);
+      }
       syncCarriedItems(rt.items, rt.wrapX);
+      syncRiders(rt.items, rt.wrapX);
     }
 
     updateToolbarBadges();
@@ -10212,6 +10406,8 @@ const EmulatorTab = (() => {
     rt.levelIndex = 0;
     rt.wrapX = levels.length === 1;
     rt.parkedItems.clear();
+    rt.parkedToggles.clear();
+    rt.defeatedMonsterIds.clear();
     rt.spawnedLevels.clear();
     rt.items = [];
     rt.player = null;
@@ -10283,6 +10479,7 @@ const EmulatorTab = (() => {
       p.grounded = false;
     }
 
+    const blockLeftExit = !rt.wrapX && rt.levelIndex === 0;
     if (p.riding !== null) {
       const mount = p.riding;
       mount.vx = applyHorizontalVelocity(mount.vx, moveX, mount.grounded, clampedDt);
@@ -10295,11 +10492,13 @@ const EmulatorTab = (() => {
       }
     } else {
       p.vx = applyHorizontalVelocity(p.vx, moveX, p.grounded, clampedDt);
-      const hRes = applyHorizontalStep(p.x, p.y, p.vx, clampedDt, solidRects, rt.wrapX);
+      const hRes = applyHorizontalStep(p.x, p.y, p.vx, clampedDt, solidRects, rt.wrapX, blockLeftExit);
       p.x = hRes.x;
       p.vx = hRes.vx;
 
       if (hRes.transition !== 0) {
+        parkLevelToggles(rt.currentLevel.key, rt.interactables, rt.parkedToggles);
+        for (const id of rt.interactables.activatedMonsterIds) rt.defeatedMonsterIds.add(id);
         const carried = parkLevelItems(rt.currentLevel.key, rt.items, rt.parkedItems);
         const count = rt.levels.length;
         const nextIdx = (rt.levelIndex + hRes.transition + count) % count;
@@ -10316,8 +10515,25 @@ const EmulatorTab = (() => {
     }
 
     syncCarriedItems(rt.items, rt.wrapX);
-    updateItems(rt.items, clampedDt, solidRects, rt.wrapX);
+    updateItems(rt.items, clampedDt, solidRects, rt.wrapX, blockLeftExit);
+    if (!rt.wrapX) {
+      parkMigratingMonsters(rt.items, rt.levels, rt.levelIndex, rt.parkedItems);
+    }
     syncRiders(rt.items, rt.wrapX);
+    if (!rt.wrapX && p.riding !== null) {
+      let rideTransition = 0;
+      if (p.x >= WIDTH) rideTransition = 1;
+      else if (!blockLeftExit && p.x + CUBE_SIZE <= 0.0) rideTransition = -1;
+      if (rideTransition !== 0) {
+        parkLevelToggles(rt.currentLevel.key, rt.interactables, rt.parkedToggles);
+        for (const id of rt.interactables.activatedMonsterIds) rt.defeatedMonsterIds.add(id);
+        const carried = parkLevelItems(rt.currentLevel.key, rt.items, rt.parkedItems);
+        const count = rt.levels.length;
+        const nextIdx = (rt.levelIndex + rideTransition + count) % count;
+        loadLevelAtIndex(nextIdx, carried, rideTransition);
+        return;
+      }
+    }
     updateInteractables(rt.interactables, p, clampedDt, rt.wrapX, rt.items);
   }
 

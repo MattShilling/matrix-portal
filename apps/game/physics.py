@@ -168,6 +168,36 @@ def resolve_safe_y(x, target_y, solid_rects=()):
     return clamp(y, float(config.MIN_Y), float(config.HEIGHT - size))
 
 
+def resolve_entry_x(entry_x, target_y, direction, solid_rects=()):
+    size = config.CUBE_SIZE
+    eps = config.EPS
+    max_x = float(config.WIDTH - size)
+    x = clamp(float(entry_x), 0.0, max_x)
+    probe_y = clamp(float(target_y), float(config.MIN_Y), float(config.HEIGHT - size))
+    for _ in range(config.WIDTH):
+        shift_x = None
+        for rx, ry, rw, rh in solid_rects:
+            if not rects_overlap(x, probe_y, size, size, rx, ry, rw, rh, eps):
+                continue
+            # Only shift horizontally for blockers that cannot be stepped onto from above.
+            if ry - size >= config.MIN_Y:
+                continue
+            if direction < 0:
+                cand = float(rx - size)
+                if shift_x is None or cand < shift_x:
+                    shift_x = cand
+            else:
+                cand = float(rx + rw)
+                if shift_x is None or cand > shift_x:
+                    shift_x = cand
+        if shift_x is None:
+            return x
+        if shift_x < 0.0 or shift_x > max_x:
+            return clamp(shift_x, 0.0, max_x)
+        x = shift_x
+    return clamp(x, 0.0, max_x)
+
+
 def is_grounded_at(x, y, solid_rects=(), other_x=None, other_y=None, wrap_x=True):
     size = config.CUBE_SIZE
     eps = config.EPS
@@ -220,7 +250,9 @@ def are_players_touching(a, b, wrap_x=True):
     return False
 
 
-def _step_carry_pair(carrier, carried, move_x, jump_pressed, dt, solid_rects, wrap_x):
+def _step_carry_pair(
+    carrier, carried, move_x, jump_pressed, dt, solid_rects, wrap_x, block_left_exit=False
+):
     size = config.CUBE_SIZE
     eps = config.EPS
     offsets = _WRAP_OFFSETS if wrap_x else _NO_WRAP_OFFSETS
@@ -258,6 +290,10 @@ def _step_carry_pair(carrier, carried, move_x, jump_pressed, dt, solid_rects, wr
             carrier.vx = 0.0
     elif wrap_x:
         carrier.x %= config.WIDTH
+
+    if not wrap_x and block_left_exit and carrier.x < 0.0:
+        carrier.x = 0.0
+        carrier.vx = 0.0
 
     carried.x = carrier.x
     carried.vx = carrier.vx
@@ -307,7 +343,9 @@ def _step_carry_pair(carrier, carried, move_x, jump_pressed, dt, solid_rects, wr
     return 0
 
 
-def step_players(players, inputs, dt, solid_rects=(), wrap_x=True):
+def step_players(
+    players, inputs, dt, solid_rects=(), wrap_x=True, block_left_exit=False
+):
     p0, p1 = players[0], players[1]
     jump_pressed = [False, False]
     for i in (0, 1):
@@ -317,12 +355,26 @@ def step_players(players, inputs, dt, solid_rects=(), wrap_x=True):
 
     if p0.carrying is not None and not getattr(p0.carrying, "is_item", False):
         transition = _step_carry_pair(
-            p0, p0.carrying, inputs[0][0], jump_pressed[0], dt, solid_rects, wrap_x
+            p0,
+            p0.carrying,
+            inputs[0][0],
+            jump_pressed[0],
+            dt,
+            solid_rects,
+            wrap_x,
+            block_left_exit=block_left_exit,
         )
         return (transition, p0) if transition != 0 else (0, None)
     if p1.carrying is not None and not getattr(p1.carrying, "is_item", False):
         transition = _step_carry_pair(
-            p1, p1.carrying, inputs[1][0], jump_pressed[1], dt, solid_rects, wrap_x
+            p1,
+            p1.carrying,
+            inputs[1][0],
+            jump_pressed[1],
+            dt,
+            solid_rects,
+            wrap_x,
+            block_left_exit=block_left_exit,
         )
         return (transition, p1) if transition != 0 else (0, None)
 
@@ -368,9 +420,12 @@ def step_players(players, inputs, dt, solid_rects=(), wrap_x=True):
             player.x, player.vx, player.y, other.x, other.y, dt, solid_rects, wrap_x=wrap_x
         )
         if not wrap_x:
-            if player.x >= float(config.WIDTH):
+            if block_left_exit and player.x < 0.0:
+                player.x = 0.0
+                player.vx = 0.0
+            elif player.x >= float(config.WIDTH):
                 return 1, player
-            if player.x + size <= 0.0:
+            elif player.x + size <= 0.0:
                 return -1, player
 
     if p0.riding is None:
