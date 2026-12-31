@@ -13,6 +13,24 @@ from .physics import (
 )
 
 
+def compute_ride_anchor(pixels, width, height):
+    """Return (col_x, top_y) of the topmost non-transparent pixel nearest the middle column."""
+    if width <= 0 or height <= 0:
+        return 0, 0
+    mid = width // 2
+    for step in range(width):
+        if step == 0:
+            cols = (mid,)
+        else:
+            cols = (mid + step, mid - step)
+        for col in cols:
+            if 0 <= col < width:
+                for row in range(height):
+                    if pixels[row * width + col] != 0:
+                        return col, row
+    return mid, 0
+
+
 class Item:
     def __init__(self, placement):
         self.placement = placement
@@ -24,10 +42,36 @@ class Item:
         self.vx = 0.0
         self.vy = 0.0
         self.grounded = False
+        self.id = placement.id
         self.carried_by = None
+        self.ridden_by = None
         self.is_item = True
-        self.is_alive = placement.role == "alive"
+        self.is_rideable = placement.role == "rideable"
+        self.is_monster = placement.role == "monster"
+        self.is_alive = placement.role in ("alive", "rideable", "monster")
+        self.sprite_facing = -1 if placement.facing == "left" else 1
+        self.facing = self.sprite_facing
         self.flip_x = False
+        self.max_health = (
+            int(placement.health)
+            if self.is_monster and placement.health is not None
+            else (config.MONSTER_DEFAULT_HEALTH if self.is_monster else 0)
+        )
+        self.health = self.max_health
+        self.thrown_armed = False
+        self.flash_left = 0.0
+        self.dying = False
+        self.dead = False
+        self.death_flash_timer = 0.0
+        self.death_flash_on = False
+        self.normal_palette = None
+        self.flash_palette = None
+        self.flashing = False
+        self.ride_col_x, self.ride_top_y = (
+            compute_ride_anchor(self.sprite.pixels, self.width, self.height)
+            if self.is_rideable
+            else (self.width // 2, 0)
+        )
         self.alive_timer = (
             random.uniform(
                 config.ALIVE_BOUNCE_MIN_INTERVAL,
@@ -101,7 +145,12 @@ def find_pickup_item(player, items, wrap_x=True):
     best_dist = None
     offsets = _WRAP_OFFSETS if wrap_x else _NO_WRAP_OFFSETS
     for item in items:
-        if item.carried_by is not None:
+        if (
+            item.carried_by is not None
+            or item.ridden_by is not None
+            or item.dying
+            or item.dead
+        ):
             continue
         if not player_touches_item(player, item, wrap_x=wrap_x):
             continue
@@ -134,11 +183,100 @@ def sync_carried_items(items, wrap_x=True):
             sync_item_to_carrier(item, item.carried_by, wrap_x=wrap_x)
 
 
-def attach_item_carry(carrier, item, wrap_x=True):
+def _ride_position(item, wrap_x=True):
+    col = (item.width - 1 - item.ride_col_x) if item.flip_x else item.ride_col_x
+    rx = item.x + col - (config.CUBE_SIZE - 1) * 0.5
+    if wrap_x:
+        rx %= config.WIDTH
+    ry = item.y + item.ride_top_y - config.CUBE_SIZE
+    return rx, ry
+
+
+def sync_rider_to_item(rider, item, wrap_x=True):
+    rx, ry = _ride_position(item, wrap_x=wrap_x)
+    rider.x = rx
+    rider.y = ry
+    rider.vx = item.vx
+    rider.vy = item.vy
+    rider.grounded = False
+    rider.jumps_left = config.MAX_JUMPS
+
+
+def sync_riders(items, wrap_x=True):
+    for item in items:
+        if item.ridden_by is not None:
+            sync_rider_to_item(item.ridden_by, item, wrap_x=wrap_x)
+
+
+def attach_ride(player, item, solid_rects=(), wrap_x=True):
+    if (
+        player.carrying is not None
+        or player.carried_by is not None
+        or player.riding is not None
+        or item.carried_by is not None
+        or item.ridden_by is not None
+    ):
+        return False
+    rx, ry = _ride_position(item, wrap_x=wrap_x)
+    if ry < float(config.MIN_Y) or has_rect_solid_overlap(
+        rx, ry, config.CUBE_SIZE, config.CUBE_SIZE, solid_rects, wrap_x=wrap_x
+    ):
+        return False
+    player.riding = item
+    item.ridden_by = player
+    sync_rider_to_item(player, item, wrap_x=wrap_x)
+    return True
+
+
+def detach_ride(player, item, solid_rects=(), wrap_x=True, prefer_dir=0):
+    first_dir = resolve_facing_dir(prefer_dir, player.facing)
+    player.riding = None
+    item.ridden_by = None
+    player.vx = 0.0
+    player.vy = 0.0
+
+    size = config.CUBE_SIZE
+    cand_y = item.y + item.height - size
+    max_x = float(config.WIDTH - size)
+    for side in (first_dir, -first_dir):
+        cand_x = item.x + item.width if side > 0 else item.x - size
+        if wrap_x:
+            cand_x %= config.WIDTH
+        elif cand_x < 0.0 or cand_x > max_x:
+            continue
+        if not has_rect_solid_overlap(
+            cand_x, cand_y, size, size, solid_rects, wrap_x=wrap_x
+        ):
+            player.x = cand_x
+            player.y = cand_y
+            player.grounded = is_rect_grounded_at(
+                player.x, player.y, size, size, solid_rects, wrap_x=wrap_x
+            )
+            if player.grounded:
+                player.jumps_left = config.MAX_JUMPS
+            return True
+
+    player.grounded = is_rect_grounded_at(
+        player.x, player.y, size, size, solid_rects, wrap_x=wrap_x
+    )
+    if player.grounded:
+        player.jumps_left = config.MAX_JUMPS
+    return False
+
+
+def attach_item_carry(carrier, item, solid_rects=(), wrap_x=True):
     if (
         carrier.carrying is not None
         or carrier.carried_by is not None
         or item.carried_by is not None
+    ):
+        return False
+    item_x = carrier.x + (config.CUBE_SIZE - item.width) * 0.5
+    if wrap_x:
+        item_x %= config.WIDTH
+    item_y = carrier.y - item.height
+    if item_y < float(config.MIN_Y) or has_rect_solid_overlap(
+        item_x, item_y, item.width, item.height, solid_rects, wrap_x=wrap_x
     ):
         return False
     carrier.carrying = item
@@ -218,6 +356,8 @@ def throw_item(carrier, item, dir_x=0, solid_rects=(), wrap_x=True):
     item.y = start_y
     item.vx, item.vy = compute_throw_velocity(carrier, dir_x)
     item.grounded = False
+    if item.is_monster:
+        item.thrown_armed = True
 
 
 def park_level_items(level_name, items, parked_items):
@@ -225,6 +365,9 @@ def park_level_items(level_name, items, parked_items):
     carried = []
     staying = []
     for item in items:
+        if item.ridden_by is not None:
+            item.ridden_by.riding = None
+            item.ridden_by = None
         item.tile_grid = None
         item.wrap_sprite = None
         item.placement = None
@@ -306,8 +449,9 @@ def _resolve_item_vert(x, y, w, h, dy, solid_rects, wrap_x):
                 if not hit or cand < best_y:
                     best_y = cand
                     hit = True
-        return best_y, hit
+        return best_y, hit, hit
 
+    solid_hit = False
     min_y = float(config.MIN_Y)
     if best_y < min_y:
         best_y = min_y
@@ -323,46 +467,81 @@ def _resolve_item_vert(x, y, w, h, dy, solid_rects, wrap_x):
             continue
         bb = ry + rh
         if bb <= y + eps and bb >= best_y - eps:
-            if not hit or bb > best_y:
+            if not solid_hit or bb > best_y:
                 best_y = bb
                 hit = True
-    return best_y, hit
+                solid_hit = True
+    return best_y, hit, solid_hit
 
 
 def update_items(items, dt, solid_rects=(), wrap_x=True):
     for item in items:
-        if item.carried_by is not None:
+        if item.carried_by is not None or item.dead:
             continue
         w = item.width
         h = item.height
+
+        if item.dying:
+            item.y -= config.MONSTER_DEATH_FLOAT_SPEED * dt
+            item.death_flash_timer -= dt
+            if item.death_flash_timer <= 0.0:
+                item.death_flash_on = not item.death_flash_on
+                item.death_flash_timer = config.MONSTER_DEATH_FLASH_INTERVAL
+            if item.y + h <= 0.0:
+                item.dead = True
+                item.dying = False
+            continue
+
+        if item.flash_left > 0.0:
+            item.flash_left = max(0.0, item.flash_left - dt)
 
         if item.grounded and not is_rect_grounded_at(
             item.x, item.y, w, h, solid_rects, wrap_x=wrap_x
         ):
             item.grounded = False
 
-        if item.is_alive and item.grounded:
+        if item.is_alive and item.ridden_by is None and item.grounded:
             item.alive_timer -= dt
             if item.alive_timer <= 0.0:
-                item.flip_x = not item.flip_x
-                item.vy = -config.ALIVE_BOUNCE_VY
+                item.facing = -item.facing
+                item.flip_x = item.facing != item.sprite_facing
+                jump_vy = (
+                    config.MONSTER_JUMP_VY
+                    if item.is_monster
+                    else config.ALIVE_BOUNCE_VY
+                )
+                item.vy = -jump_vy
                 item.grounded = False
                 item.alive_timer = random.uniform(
                     config.ALIVE_BOUNCE_MIN_INTERVAL,
                     config.ALIVE_BOUNCE_MAX_INTERVAL,
                 )
 
-        if item.grounded:
+        if item.is_monster and item.grounded and not item.thrown_armed:
+            item.vx = item.facing * config.MONSTER_MOVE_SPEED
+            item.flip_x = item.facing != item.sprite_facing
+        elif item.grounded and item.ridden_by is None:
             item.vx = approach(item.vx, 0.0, config.ITEM_GROUND_FRICTION * dt)
+
+        h_hit = False
+        v_hit = False
+        v_solid_hit = False
         dx = item.vx * dt
         if dx != 0.0:
             item.x, h_hit = _resolve_item_horiz(
                 item.x, item.y, w, h, dx, solid_rects, wrap_x
             )
             if h_hit:
-                item.vx = -item.vx * config.ITEM_BOUNCE_X
-                if abs(item.vx) < 2.0:
+                if item.ridden_by is not None:
                     item.vx = 0.0
+                elif item.is_monster and not item.thrown_armed:
+                    item.facing = -item.facing
+                    item.flip_x = item.facing != item.sprite_facing
+                    item.vx = item.facing * config.MONSTER_MOVE_SPEED
+                else:
+                    item.vx = -item.vx * config.ITEM_BOUNCE_X
+                    if abs(item.vx) < 2.0:
+                        item.vx = 0.0
             if wrap_x:
                 item.x %= config.WIDTH
 
@@ -371,18 +550,34 @@ def update_items(items, dt, solid_rects=(), wrap_x=True):
                 item.vy + config.GRAVITY * dt, config.MAX_FALL_SPEED
             )
             dy = item.vy * dt
-            item.y, v_hit = _resolve_item_vert(
+            item.y, v_hit, v_solid_hit = _resolve_item_vert(
                 item.x, item.y, w, h, dy, solid_rects, wrap_x
             )
             if v_hit:
                 if dy >= 0.0:
-                    rebound = item.vy * config.ITEM_BOUNCE_Y
-                    if item.vy > 0.0 and rebound >= config.ITEM_BOUNCE_MIN_VY:
-                        item.vy = -rebound
-                        item.vx *= config.ITEM_BOUNCE_VX_DAMP
-                        item.grounded = False
-                    else:
+                    if item.ridden_by is not None:
                         item.vy = 0.0
                         item.grounded = True
+                    else:
+                        rebound = item.vy * config.ITEM_BOUNCE_Y
+                        if item.vy > 0.0 and rebound >= config.ITEM_BOUNCE_MIN_VY:
+                            item.vy = -rebound
+                            item.vx *= config.ITEM_BOUNCE_VX_DAMP
+                            item.grounded = False
+                        else:
+                            item.vy = 0.0
+                            item.grounded = True
                 else:
                     item.vy = 0.0
+
+        if item.is_monster and item.thrown_armed and (h_hit or v_solid_hit):
+            item.thrown_armed = False
+            item.health -= 1
+            item.flash_left = config.SWITCH_FLASH_DURATION
+            if item.health <= 0:
+                item.dying = True
+                item.vx = 0.0
+                item.vy = -config.MONSTER_DEATH_FLOAT_SPEED
+                item.grounded = False
+                item.death_flash_timer = config.MONSTER_DEATH_FLASH_INTERVAL
+                item.death_flash_on = True

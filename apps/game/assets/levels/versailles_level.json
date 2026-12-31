@@ -15,10 +15,12 @@
     { "sprite": "grass_tuft_wide.bmp", "x": 3, "y": 0 },
     { "sprite": "grass_tuft_wide.bmp", "x": 0, "y": 0 },
     { "sprite": "shaped_tree.bmp", "x": 29, "y": 10 },
-    { "sprite": "honse2.bmp", "x": 18, "y": 11 }
+    { "sprite": "honse2.bmp", "x": 18, "y": 11, "role": "rideable", "facing": "left" }
   ],
   "foreground": [
-    { "sprite": "forest_floor.bmp", "x": 0, "y": 31 }
+    { "sprite": "forest_floor.bmp", "x": 0, "y": 31 },
+    { "sprite": "level_wall.bmp", "x": 63, "y": 0, "role": "door", "switch_id": "sw1" },
+    { "sprite": "frog.bmp", "x": 27, "y": 2, "role": "switch", "id": "sw1", "mode": "toggle" }
   ],
   "spawn_points": [
     [2, 28],

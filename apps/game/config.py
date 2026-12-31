@@ -55,6 +55,14 @@ ALIVE_BOUNCE_MIN_INTERVAL = 1.2   # seconds
 ALIVE_BOUNCE_MAX_INTERVAL = 3.5   # seconds
 ALIVE_BOUNCE_VY = 20.0            # px/s upward hop (~2.1 px height)
 
+# Monster objects (alive items that walk around, take throw damage, and open doors on death)
+MONSTER_DEFAULT_HEALTH = 3
+MONSTER_MOVE_SPEED = 10.0         # px/s horizontal patrol speed
+MONSTER_JUMP_VY = 38.0            # px/s upward jump (~7.6 px height; 38.0 * 0.05 = 1.9 px < CUBE_SIZE)
+MONSTER_DEATH_FLOAT_SPEED = 18.0  # px/s upward float speed while dying
+MONSTER_DEATH_FLASH_INTERVAL = 0.06  # seconds per rapid flash toggle
+
+
 PLAYER_CONFIGS = (
     ("P1 (Blue)", BLUE_DOT_COLOR),
     ("P2 (Pink)", PINK_DOT_COLOR),

@@ -4,11 +4,14 @@
   "background": [
     { "sprite": "grass_hill.bmp", "x": 56, "y": 25 },
     { "sprite": "grass_hill.bmp", "x": 27, "y": 26 },
-    { "sprite": "grass_hill.bmp", "x": -10, "y": 26 }
+    { "sprite": "grass_hill.bmp", "x": -10, "y": 26 },
+    { "sprite": "football.bmp", "x": 45, "y": 24, "role": "item" },
+    { "sprite": "sutro2.bmp", "x": 15, "y": 0, "role": "switch", "id": "sw1", "mode": "toggle" }
   ],
   "foreground": [
     { "sprite": "chair2.bmp", "x": 23, "y": 13 },
-    { "sprite": "beach_ground.bmp", "x": 0, "y": 31 }
+    { "sprite": "beach_ground.bmp", "x": 0, "y": 31 },
+    { "sprite": "level_wall.bmp", "x": 63, "y": 0, "role": "door", "switch_id": "sw1" }
   ],
   "spawn_points": [
     [2, 28],

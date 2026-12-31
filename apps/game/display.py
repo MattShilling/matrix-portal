@@ -5,10 +5,11 @@ from . import config
 
 _LAYER_SKY = 0
 _LAYER_BG = 1
-_LAYER_PLAYERS = 2
-_LAYER_FG = 3
-_LAYER_ITEMS = 4
-_LAYER_FX = 5
+_LAYER_BG_ITEMS = 2
+_LAYER_PLAYERS = 3
+_LAYER_FG = 4
+_LAYER_FG_ITEMS = 5
+_LAYER_FX = 6
 
 _HEART_PIXELS = ((0, 0), (2, 0), (0, 1), (1, 1), (2, 1), (1, 2))
 
@@ -69,7 +70,7 @@ def _build_flash_palette(sprite_def, resource_cache):
 def _build_layer_group(placements, resource_cache, placement_map):
     group = displayio.Group()
     for placement in placements:
-        if placement.role in ("item", "alive"):
+        if placement.role in ("item", "alive", "rideable", "monster"):
             continue
         bitmap, palette = _build_sprite_resources(
             placement.sprite, resource_cache, transparent_zero=True
@@ -133,6 +134,25 @@ def _sync_item_sprite(item, wrap_x=True):
     tg = item.tile_grid
     if tg is None:
         return
+    wrap_tg = item.wrap_sprite
+    if item.dead:
+        if not tg.hidden:
+            tg.hidden = True
+        if wrap_tg is not None and not wrap_tg.hidden:
+            wrap_tg.hidden = True
+        return
+    if tg.hidden:
+        tg.hidden = False
+    if item.is_monster and item.flash_palette is not None:
+        should_flash = (
+            item.death_flash_on if item.dying else item.flash_left > 0.0
+        )
+        if should_flash != item.flashing:
+            shader = item.flash_palette if should_flash else item.normal_palette
+            tg.pixel_shader = shader
+            if wrap_tg is not None:
+                wrap_tg.pixel_shader = shader
+            item.flashing = should_flash
     px = pixel_coord(item.x)
     if wrap_x:
         px %= config.WIDTH
@@ -143,7 +163,6 @@ def _sync_item_sprite(item, wrap_x=True):
         tg.y = py
     if tg.flip_x != item.flip_x:
         tg.flip_x = item.flip_x
-    wrap_tg = item.wrap_sprite
     if wrap_tg is None:
         return
     if wrap_tg.flip_x != item.flip_x:
@@ -166,11 +185,16 @@ def _build_item_group(items, resource_cache, wrap_x=True):
         bitmap, palette = _build_sprite_resources(
             item.sprite, resource_cache, transparent_zero=True
         )
+        if item.is_monster:
+            item.normal_palette = palette
+            item.flash_palette = _build_flash_palette(item.sprite, resource_cache)
+            item.flashing = False
         px = pixel_coord(item.x)
         if wrap_x:
             px %= config.WIDTH
         py = pixel_coord(item.y)
         tg = displayio.TileGrid(bitmap, pixel_shader=palette, x=px, y=py)
+        tg.hidden = item.dead
         item.tile_grid = tg
         item_group.append(tg)
         if wrap_x:
@@ -186,10 +210,25 @@ def _build_item_group(items, resource_cache, wrap_x=True):
     return item_group
 
 
-def load_level_items(graphics, items, wrap_x=True):
-    graphics.display.root_group[_LAYER_ITEMS] = _build_item_group(
-        items, {}, wrap_x=wrap_x
+def _build_item_groups(items, resource_cache, wrap_x=True):
+    bg_items = []
+    fg_items = []
+    for item in items:
+        if item.placement.layer == "background":
+            bg_items.append(item)
+        else:
+            fg_items.append(item)
+    return (
+        _build_item_group(bg_items, resource_cache, wrap_x=wrap_x),
+        _build_item_group(fg_items, resource_cache, wrap_x=wrap_x),
     )
+
+
+def load_level_items(graphics, items, wrap_x=True):
+    bg_item_group, fg_item_group = _build_item_groups(items, {}, wrap_x=wrap_x)
+    root = graphics.display.root_group
+    root[_LAYER_BG_ITEMS] = bg_item_group
+    root[_LAYER_FG_ITEMS] = fg_item_group
 
 
 def sync_items(items, wrap_x=True):
@@ -204,7 +243,9 @@ def load_level_display(graphics, level, interactables=None, items=None, wrap_x=T
     root[_LAYER_BG] = bg_group
     root[_LAYER_FG] = fg_group
     if items is not None:
-        root[_LAYER_ITEMS] = _build_item_group(items, {}, wrap_x=wrap_x)
+        bg_item_group, fg_item_group = _build_item_groups(items, {}, wrap_x=wrap_x)
+        root[_LAYER_BG_ITEMS] = bg_item_group
+        root[_LAYER_FG_ITEMS] = fg_item_group
 
 
 def setup_display(players, level, wrap_x=True, interactables=None, items=()):
@@ -272,13 +313,14 @@ def setup_display(players, level, wrap_x=True, interactables=None, items=()):
         fx_group.append(heart_sprite)
         hearts.append(Heart(heart_sprite))
 
+    bg_item_group, fg_item_group = _build_item_groups(items, {}, wrap_x=wrap_x)
     root = displayio.Group()
     root.append(sky)
     root.append(bg_group)
+    root.append(bg_item_group)
     root.append(player_group)
     root.append(fg_group)
-    item_group = _build_item_group(items, {}, wrap_x=wrap_x)
-    root.append(item_group)
+    root.append(fg_item_group)
     root.append(fx_group)
     graphics.display.root_group = root
 
@@ -320,7 +362,10 @@ def spawn_heart(hearts, player, other, wrap_x=True):
                 best_dist = dist
                 bx = cand
 
-    mid_x = (player.x + bx) * 0.5 + (config.CUBE_SIZE - config.HEART_WIDTH) * 0.5
+    other_w = getattr(other, "width", config.CUBE_SIZE)
+    mid_x = (
+        (player.x + config.CUBE_SIZE * 0.5) + (bx + other_w * 0.5)
+    ) * 0.5 - config.HEART_WIDTH * 0.5
     if wrap_x:
         mid_x %= config.WIDTH
     start_y = min(player.y, other.y) - config.HEART_HEIGHT

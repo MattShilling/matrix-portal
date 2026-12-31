@@ -19,14 +19,17 @@ from .display import (
 )
 from .games import get_game
 from .input import read_player_input
-from .interactables import InteractableState, update_interactables
+from .interactables import InteractableState, rect_touches_rects, update_interactables
 from .items import (
     acquire_level_items,
     attach_item_carry,
+    attach_ride,
     detach_item_carry,
+    detach_ride,
     find_pickup_item,
     park_level_items,
     sync_carried_items,
+    sync_riders,
     throw_item,
     update_items,
 )
@@ -170,6 +173,15 @@ def run():
                     )
                     handled_b[other_idx] = True
                 handled_b[i] = True
+            elif player.riding is not None:
+                detach_ride(
+                    player,
+                    player.riding,
+                    solid_rects,
+                    wrap_x=wrap_x,
+                    prefer_dir=move_x[i],
+                )
+                handled_b[i] = True
             elif player.carried_by is not None:
                 carrier = player.carried_by
                 carrier_idx = 0 if carrier is players[0] else 1
@@ -187,11 +199,18 @@ def run():
             if not b_pressed[i] or handled_b[i]:
                 continue
             player = players[i]
-            if player.carrying is not None or player.carried_by is not None:
+            if (
+                player.carrying is not None
+                or player.carried_by is not None
+                or player.riding is not None
+            ):
                 continue
             item = find_pickup_item(player, items, wrap_x=wrap_x)
             if item is not None:
-                attach_item_carry(player, item, wrap_x=wrap_x)
+                if item.is_rideable:
+                    attach_ride(player, item, solid_rects, wrap_x=wrap_x)
+                else:
+                    attach_item_carry(player, item, solid_rects, wrap_x=wrap_x)
                 continue
             other = players[1 - i]
             if (
@@ -201,10 +220,30 @@ def run():
             ):
                 attach_carry(player, other, solid_rects, wrap_x=wrap_x)
         for i in (0, 1):
-            if x_pressed[i] and are_players_touching(
-                players[i], players[1 - i], wrap_x=wrap_x
-            ):
-                spawn_heart(hearts, players[i], players[1 - i], wrap_x=wrap_x)
+            if not x_pressed[i]:
+                continue
+            player = players[i]
+            other = players[1 - i]
+            if are_players_touching(player, other, wrap_x=wrap_x):
+                spawn_heart(hearts, player, other, wrap_x=wrap_x)
+                continue
+            for item in items:
+                if (
+                    item.is_alive
+                    and not item.is_monster
+                    and not item.dying
+                    and not item.dead
+                    and rect_touches_rects(
+                        player.x,
+                        player.y,
+                        config.CUBE_SIZE,
+                        config.CUBE_SIZE,
+                        ((item.x, item.y, item.width, item.height),),
+                        wrap_x=wrap_x,
+                    )
+                ):
+                    spawn_heart(hearts, player, item, wrap_x=wrap_x)
+                    break
 
         transition, initiator = step_players(
             players,
@@ -252,6 +291,7 @@ def run():
         else:
             sync_carried_items(items, wrap_x=wrap_x)
             update_items(items, dt, solid_rects=solid_rects, wrap_x=wrap_x)
+            sync_riders(items, wrap_x=wrap_x)
             update_interactables(
                 interactables, players, dt, wrap_x=wrap_x, items=items
             )

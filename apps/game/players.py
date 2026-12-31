@@ -32,6 +32,7 @@ class Player:
         self.facing = 1
         self.carrying = None
         self.carried_by = None
+        self.riding = None
 
 
 def create_players(spawn_points, configs=None):

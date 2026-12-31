@@ -1,11 +1,14 @@
 {
   "name": "tennis_court",
   "sky": "tennis_court.bmp",
-  "background": [],
+  "background": [
+    { "sprite": "racket.bmp", "x": 33, "y": 0, "role": "switch", "id": "sw1", "mode": "toggle" }
+  ],
   "foreground": [
     { "sprite": "tennis_floor.bmp", "x": 0, "y": 31 },
     { "sprite": "tennis_ball.bmp", "x": 41, "y": 11, "role": "item" },
-    { "sprite": "tennis_line_2.bmp", "x": 22, "y": 19 }
+    { "sprite": "tennis_line_2.bmp", "x": 22, "y": 19 },
+    { "sprite": "level_wall.bmp", "x": 63, "y": 0, "role": "door", "switch_id": "sw1" }
   ],
   "spawn_points": [
     [10, 28],

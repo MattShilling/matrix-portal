@@ -1,10 +1,14 @@
 {
   "name": "beach_level",
-  "sky": "beach.bmp",
+  "sky": "beach2.bmp",
   "background": [],
   "foreground": [
     { "sprite": "beach_ground.bmp", "x": 0, "y": 31 },
-    { "sprite": "seal.bmp", "x": 42, "y": 18, "role": "item" }
+    { "sprite": "umbrella.bmp", "x": 32, "y": 18, "role": "item" },
+    { "sprite": "small_line.bmp", "x": 34, "y": 26 },
+    { "sprite": "seal.bmp", "x": 42, "y": 18, "role": "alive" },
+    { "sprite": "level_wall.bmp", "x": 63, "y": 0, "role": "door", "switch_id": "sw1" },
+    { "sprite": "switch.bmp", "x": 16, "y": 28, "role": "switch", "id": "sw1", "mode": "timer", "timer": 0.1 }
   ],
   "spawn_points": [
     [10, 28],

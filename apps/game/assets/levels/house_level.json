@@ -8,7 +8,7 @@
   "foreground": [
     { "sprite": "couch2.bmp", "x": 18, "y": 13 },
     { "sprite": "beach_ground.bmp", "x": 0, "y": 31 },
-    { "sprite": "buddy.bmp", "x": 40, "y": 15, "role": "item" }
+    { "sprite": "buddy.bmp", "x": 40, "y": 15, "role": "alive" }
   ],
   "spawn_points": [
     [10, 28],

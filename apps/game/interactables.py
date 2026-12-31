@@ -36,6 +36,7 @@ class InteractableState:
         self.switches = [SwitchState(p) for p in level.switches]
         self.switches_by_id = {sw.id: sw for sw in self.switches}
         self.doors = [DoorState(p) for p in level.doors]
+        self.activated_monster_ids = set()
         self.static_solid_rects = level.static_solid_rects
         self.active_solid_rects = level.solid_rects
 
@@ -89,6 +90,8 @@ def update_interactables(state, players, dt, wrap_x=True, items=()):
         if not touching and items:
             r_check = rect_touches_rects if sw.solid else rect_overlaps_rects
             for item in items:
+                if item.dead:
+                    continue
                 if r_check(
                     item.x, item.y, item.width, item.height, sw.rects, wrap_x=wrap_x
                 ):
@@ -115,10 +118,16 @@ def update_interactables(state, players, dt, wrap_x=True, items=()):
         elif sw.flash_left > 0.0:
             sw.flash_left = max(0.0, sw.flash_left - dt)
 
+    for item in items:
+        if item.is_monster and item.id and (item.dying or item.dead):
+            state.activated_monster_ids.add(item.id)
+
     doors_changed = False
     for door in state.doors:
         sw = state.switches_by_id.get(door.switch_id) if door.switch_id else None
-        want_open = bool(sw.active) if sw is not None else False
+        want_open = (bool(sw.active) if sw is not None else False) or (
+            door.switch_id in state.activated_monster_ids
+        )
         if want_open:
             new_open = True
         elif door.open and door.solid_rects:

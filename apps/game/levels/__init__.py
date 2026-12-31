@@ -2,6 +2,7 @@
 
 import json
 
+from .. import config
 from ..sprites import SPRITES_DIR, load_sprite, solid_rects_from_pixels
 
 LEVELS_DIR = SPRITES_DIR.rsplit("/", 1)[0] + "/levels"
@@ -20,6 +21,8 @@ class SpritePlacement:
         mode=None,
         timer=None,
         switch_id=None,
+        facing=None,
+        health=None,
         layer="background",
     ):
         self.sprite = sprite
@@ -30,8 +33,10 @@ class SpritePlacement:
         self.mode = mode
         self.timer = timer
         self.switch_id = switch_id
+        self.facing = facing
+        self.health = health
         self.layer = layer
-        if role in ("item", "alive"):
+        if role in ("item", "alive", "rideable", "monster"):
             self.hit_rects = ((x, y, sprite.width, sprite.height),)
             self.solid_rects = ()
         else:
@@ -65,7 +70,7 @@ class Level:
         all_rects = []
         static_rects = []
         for placement in self.foreground:
-            if placement.role in ("item", "alive"):
+            if placement.role in ("item", "alive", "rideable", "monster"):
                 continue
             all_rects.extend(placement.solid_rects)
             if placement.role != "door":
@@ -75,7 +80,9 @@ class Level:
         combined = self.background + self.foreground
         self.switches = tuple(p for p in combined if p.role == "switch")
         self.doors = tuple(p for p in combined if p.role == "door")
-        self.items = tuple(p for p in combined if p.role in ("item", "alive"))
+        self.items = tuple(
+            p for p in combined if p.role in ("item", "alive", "rideable", "monster")
+        )
 
 
 def _is_int(value):
@@ -136,8 +143,10 @@ def _parse_placements(raw_list, field_name, sprite_cache, path, seen_switch_ids)
         mode = None
         timer = None
         switch_id = None
+        facing = None
+        health = None
         if role is not None:
-            if role not in ("switch", "door", "item", "alive"):
+            if role not in ("switch", "door", "item", "alive", "rideable", "monster"):
                 raise ValueError(
                     "Invalid role %r in %s[%d] of %s" % (role, field_name, idx, path)
                 )
@@ -185,6 +194,51 @@ def _parse_placements(raw_list, field_name, sprite_cache, path, seen_switch_ids)
                         "Door %s[%d] 'switch_id' must be a string in %s"
                         % (field_name, idx, path)
                     )
+            elif role == "rideable":
+                raw_facing = entry.get("facing")
+                if raw_facing is None:
+                    facing = "right"
+                elif raw_facing in ("left", "right"):
+                    facing = raw_facing
+                else:
+                    raise ValueError(
+                        "Rideable %s[%d] 'facing' must be 'left' or 'right' in %s"
+                        % (field_name, idx, path)
+                    )
+            elif role == "monster":
+                raw_health = entry.get("health")
+                if raw_health is None:
+                    health = config.MONSTER_DEFAULT_HEALTH
+                elif _is_int(raw_health) and raw_health > 0:
+                    health = raw_health
+                else:
+                    raise ValueError(
+                        "Monster %s[%d] 'health' must be a positive integer in %s"
+                        % (field_name, idx, path)
+                    )
+                raw_facing = entry.get("facing")
+                if raw_facing is None:
+                    facing = "right"
+                elif raw_facing in ("left", "right"):
+                    facing = raw_facing
+                else:
+                    raise ValueError(
+                        "Monster %s[%d] 'facing' must be 'left' or 'right' in %s"
+                        % (field_name, idx, path)
+                    )
+                raw_id = entry.get("id")
+                if raw_id is not None and raw_id != "":
+                    if not isinstance(raw_id, str):
+                        raise ValueError(
+                            "Monster %s[%d] 'id' must be a string in %s"
+                            % (field_name, idx, path)
+                        )
+                    if raw_id in seen_switch_ids:
+                        raise ValueError(
+                            "Duplicate switch id %r in %s" % (raw_id, path)
+                        )
+                    seen_switch_ids.add(raw_id)
+                    obj_id = raw_id
         sprite = _get_cached_sprite(entry["sprite"], sprite_cache, path)
         placements.append(
             SpritePlacement(
@@ -196,6 +250,8 @@ def _parse_placements(raw_list, field_name, sprite_cache, path, seen_switch_ids)
                 mode=mode,
                 timer=timer,
                 switch_id=switch_id,
+                facing=facing,
+                health=health,
                 layer=field_name,
             )
         )
