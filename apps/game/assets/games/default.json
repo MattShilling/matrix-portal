@@ -1,9 +1,12 @@
 {
   "name": "default",
   "levels": [
-    "paris_level",
     "beach_level",
+    "versailles_level",
+    "paris_level",
     "lightscape_level",
-    "tennis_court"
+    "tennis_court",
+    "deyoung_level",
+    "house_level"
   ]
 }

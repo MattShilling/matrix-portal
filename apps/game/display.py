@@ -69,7 +69,7 @@ def _build_flash_palette(sprite_def, resource_cache):
 def _build_layer_group(placements, resource_cache, placement_map):
     group = displayio.Group()
     for placement in placements:
-        if placement.role == "item":
+        if placement.role in ("item", "alive"):
             continue
         bitmap, palette = _build_sprite_resources(
             placement.sprite, resource_cache, transparent_zero=True
@@ -141,9 +141,13 @@ def _sync_item_sprite(item, wrap_x=True):
         tg.x = px
     if py != tg.y:
         tg.y = py
+    if tg.flip_x != item.flip_x:
+        tg.flip_x = item.flip_x
     wrap_tg = item.wrap_sprite
     if wrap_tg is None:
         return
+    if wrap_tg.flip_x != item.flip_x:
+        wrap_tg.flip_x = item.flip_x
     if wrap_x and px > config.WIDTH - item.width:
         wx = px - config.WIDTH
         if wx != wrap_tg.x:

@@ -1,5 +1,7 @@
 """Pure-Python runtime state, carry/throw helpers, and physics for carriable items."""
 
+import random
+
 from . import config
 from .physics import (
     _NO_WRAP_OFFSETS,
@@ -24,6 +26,16 @@ class Item:
         self.grounded = False
         self.carried_by = None
         self.is_item = True
+        self.is_alive = placement.role == "alive"
+        self.flip_x = False
+        self.alive_timer = (
+            random.uniform(
+                config.ALIVE_BOUNCE_MIN_INTERVAL,
+                config.ALIVE_BOUNCE_MAX_INTERVAL,
+            )
+            if self.is_alive
+            else 0.0
+        )
         self.tile_grid = None
         self.wrap_sprite = None
 
@@ -328,6 +340,17 @@ def update_items(items, dt, solid_rects=(), wrap_x=True):
             item.x, item.y, w, h, solid_rects, wrap_x=wrap_x
         ):
             item.grounded = False
+
+        if item.is_alive and item.grounded:
+            item.alive_timer -= dt
+            if item.alive_timer <= 0.0:
+                item.flip_x = not item.flip_x
+                item.vy = -config.ALIVE_BOUNCE_VY
+                item.grounded = False
+                item.alive_timer = random.uniform(
+                    config.ALIVE_BOUNCE_MIN_INTERVAL,
+                    config.ALIVE_BOUNCE_MAX_INTERVAL,
+                )
 
         if item.grounded:
             item.vx = approach(item.vx, 0.0, config.ITEM_GROUND_FRICTION * dt)

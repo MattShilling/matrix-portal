@@ -3,7 +3,8 @@
   "sky": "beach.bmp",
   "background": [],
   "foreground": [
-    { "sprite": "beach_ground.bmp", "x": 0, "y": 31 }
+    { "sprite": "beach_ground.bmp", "x": 0, "y": 31 },
+    { "sprite": "seal.bmp", "x": 42, "y": 18, "role": "item" }
   ],
   "spawn_points": [
     [10, 28],

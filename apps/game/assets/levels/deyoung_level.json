@@ -1,0 +1,17 @@
+{
+  "name": "deyoung_level",
+  "sky": "deyoung.bmp",
+  "background": [
+    { "sprite": "grass_hill.bmp", "x": 56, "y": 25 },
+    { "sprite": "grass_hill.bmp", "x": 27, "y": 26 },
+    { "sprite": "grass_hill.bmp", "x": -10, "y": 26 }
+  ],
+  "foreground": [
+    { "sprite": "chair2.bmp", "x": 23, "y": 13 },
+    { "sprite": "beach_ground.bmp", "x": 0, "y": 31 }
+  ],
+  "spawn_points": [
+    [2, 28],
+    [7, 28]
+  ]
+}

@@ -31,7 +31,7 @@ class SpritePlacement:
         self.timer = timer
         self.switch_id = switch_id
         self.layer = layer
-        if role == "item":
+        if role in ("item", "alive"):
             self.hit_rects = ((x, y, sprite.width, sprite.height),)
             self.solid_rects = ()
         else:
@@ -65,7 +65,7 @@ class Level:
         all_rects = []
         static_rects = []
         for placement in self.foreground:
-            if placement.role == "item":
+            if placement.role in ("item", "alive"):
                 continue
             all_rects.extend(placement.solid_rects)
             if placement.role != "door":
@@ -75,7 +75,7 @@ class Level:
         combined = self.background + self.foreground
         self.switches = tuple(p for p in combined if p.role == "switch")
         self.doors = tuple(p for p in combined if p.role == "door")
-        self.items = tuple(p for p in combined if p.role == "item")
+        self.items = tuple(p for p in combined if p.role in ("item", "alive"))
 
 
 def _is_int(value):
@@ -137,7 +137,7 @@ def _parse_placements(raw_list, field_name, sprite_cache, path, seen_switch_ids)
         timer = None
         switch_id = None
         if role is not None:
-            if role not in ("switch", "door", "item"):
+            if role not in ("switch", "door", "item", "alive"):
                 raise ValueError(
                     "Invalid role %r in %s[%d] of %s" % (role, field_name, idx, path)
                 )

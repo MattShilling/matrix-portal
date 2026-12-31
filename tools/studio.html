@@ -2178,6 +2178,238 @@ html, body {
 .tab-game .hidden-input {
   display: none;
 }
+
+.tab-emulator .toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.tab-emulator .brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+
+.tab-emulator .brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+.tab-emulator .toolbar-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+  margin: 0 2px;
+}
+
+.tab-emulator button,
+.tab-emulator select {
+  background: var(--panel-alt);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-family: var(--sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tab-emulator button:hover:not(:disabled),
+.tab-emulator select:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.tab-emulator button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.tab-emulator button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.tab-emulator button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tab-emulator .badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.tab-emulator .badge.accent {
+  color: var(--accent);
+  border-color: rgba(76, 139, 245, 0.45);
+  background: rgba(76, 139, 245, 0.12);
+}
+
+.tab-emulator .badge.ok {
+  color: var(--ok);
+  border-color: rgba(94, 194, 122, 0.45);
+  background: rgba(94, 194, 122, 0.12);
+}
+
+.tab-emulator .badge.warn {
+  color: var(--warn);
+  border-color: rgba(229, 181, 103, 0.45);
+  background: rgba(229, 181, 103, 0.12);
+}
+
+.tab-emulator .field-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  user-select: none;
+}
+
+.tab-emulator .field-inline input[type="checkbox"] {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.tab-emulator .toolbar-spacer {
+  flex: 1;
+}
+
+.tab-emulator .banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.tab-emulator .banner.visible {
+  display: flex;
+}
+
+.tab-emulator .banner.error {
+  background: rgba(224, 93, 111, 0.14);
+  color: #f4a4b0;
+  border-bottom-color: rgba(224, 93, 111, 0.35);
+}
+
+.tab-emulator .banner.warn {
+  background: rgba(229, 181, 103, 0.13);
+  color: #f0cf93;
+  border-bottom-color: rgba(229, 181, 103, 0.35);
+}
+
+.tab-emulator .em-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 45%, #171b24 0%, var(--bg) 70%);
+}
+
+.tab-emulator .em-frame {
+  padding: 12px;
+  border-radius: 10px;
+  background: #0b0d11;
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-emulator #em-canvas {
+  display: block;
+  width: 640px;
+  height: 320px;
+  background: #000;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  outline: none;
+  border: 1px solid #222630;
+}
+
+.tab-emulator #em-canvas:focus-visible {
+  border-color: var(--accent);
+}
+
+.tab-emulator .em-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 18px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 14px;
+}
+
+.tab-emulator .em-legend kbd {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  margin: 0 1px;
+}
+
+.tab-emulator .statusbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 5px 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.tab-emulator .statusbar strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.tab-emulator .statusbar .right {
+  margin-left: auto;
+}
 </style>
 </head>
 <body>
@@ -2193,6 +2425,9 @@ html, body {
     </button>
     <button class="studio-tab active" type="button" role="tab" data-tab="game" aria-selected="true" aria-controls="pane-game">
       Game <span id="studio-dirty-game" class="studio-dirty-dot" title="Unsaved changes"></span><span class="studio-tab-key">3</span>
+    </button>
+    <button class="studio-tab" type="button" role="tab" data-tab="emulator" aria-selected="false" aria-controls="pane-emulator">
+      Emulator <span id="studio-dirty-emulator" class="studio-dirty-dot" title="Unsaved changes"></span><span class="studio-tab-key">4</span>
     </button>
   </div>
   <div class="studio-spacer"></div>
@@ -2759,6 +2994,62 @@ html, body {
 <input id="gm-hiddenBmpInput" class="hidden-input" type="file" accept=".bmp,image/bmp" multiple>
 </section>
 
+<section id="pane-emulator" class="tab-pane tab-emulator" role="tabpanel" hidden>
+  <header class="toolbar">
+    <div class="brand"><span class="brand-dot"></span>Emulator</div>
+    <div class="toolbar-sep"></div>
+    <button id="em-btnPlayPause" class="primary" type="button" title="Play or pause simulation (P)">Pause</button>
+    <button id="em-btnStep" type="button" title="Advance one 0.02s tick while paused">Step</button>
+    <button id="em-btnReset" type="button" title="Restart game from level 1 (R)">Reset</button>
+    <div class="toolbar-sep"></div>
+    <span id="em-levelBadge" class="badge accent">No game</span>
+    <span id="em-edgeBadge" class="badge ok">Wrap</span>
+    <div class="toolbar-spacer"></div>
+    <label class="field-inline">
+      Scale
+      <select id="em-scaleSelect" aria-label="Display scale">
+        <option value="8">8×</option>
+        <option value="10" selected>10×</option>
+        <option value="12">12×</option>
+        <option value="16">16×</option>
+      </select>
+    </label>
+    <label class="field-inline">
+      <input id="em-chkDebug" type="checkbox">
+      Hitboxes
+    </label>
+  </header>
+
+  <div id="em-errorBanner" class="banner error" role="alert">
+    <span id="em-errorText"></span>
+    <button id="em-btnDismissError" type="button">Dismiss</button>
+  </div>
+
+  <div id="em-warnBanner" class="banner warn" role="status">
+    <span id="em-warnText"></span>
+    <button id="em-btnDismissWarn" type="button">Dismiss</button>
+  </div>
+
+  <main class="em-stage">
+    <div class="em-frame">
+      <canvas id="em-canvas" width="64" height="32" tabindex="0" aria-label="64x32 LED Matrix Emulator"></canvas>
+    </div>
+    <div class="em-legend">
+      <span><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> Move</span>
+      <span><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Z</kbd> Jump / Double Jump</span>
+      <span><kbd>E</kbd> / <kbd>X</kbd> / <kbd>Shift</kbd> Pickup / Drop</span>
+      <span><kbd>F</kbd> / <kbd>C</kbd> Throw</span>
+      <span><kbd>P</kbd> Pause</span>
+      <span><kbd>R</kbd> Reset</span>
+    </div>
+  </main>
+
+  <footer class="statusbar">
+    <span id="em-hudState">Ready</span>
+    <span class="right">64×32 · P1 Only (Blue) · Game Tab Progression</span>
+  </footer>
+</section>
+
 <div id="studio-drop-overlay" aria-hidden="true">
   <div>Drop .bmp sprites, level .json, or game .json files</div>
   <small>Loads into the shared Workspace across Sprite, Level, and Game tabs</small>
@@ -3086,7 +3377,7 @@ function parseLevelJson(text) {
       }
       const placement = { sprite: entry.sprite, x: entry.x, y: entry.y };
       if (entry.role !== undefined && entry.role !== null) {
-        if (entry.role !== "switch" && entry.role !== "door" && entry.role !== "item") {
+        if (entry.role !== "switch" && entry.role !== "door" && entry.role !== "item" && entry.role !== "alive") {
           throw new Error("Invalid role in " + fieldName + "[" + idx + "]: " + JSON.stringify(entry.role));
         }
         if (entry.role === "switch") {
@@ -3119,6 +3410,8 @@ function parseLevelJson(text) {
           }
           placement.role = "door";
           placement.switch_id = switchId;
+        } else if (entry.role === "alive") {
+          placement.role = "alive";
         } else {
           placement.role = "item";
         }
@@ -3292,6 +3585,7 @@ const Workspace = {
           GameTab.applyOpenedGame(parsedGame, chosen.file.name, null);
           openedGame = true;
         }
+        Studio.notifyGameChange();
       } catch (err) {
         failures.push(chosen.file.name + ": " + (err && err.message ? err.message : String(err)));
       }
@@ -3369,18 +3663,20 @@ const Studio = (() => {
     sprite: document.getElementById("pane-sprite"),
     level: document.getElementById("pane-level"),
     game: document.getElementById("pane-game"),
+    emulator: document.getElementById("pane-emulator"),
   };
   const dirtyDots = {
     sprite: document.getElementById("studio-dirty-sprite"),
     level: document.getElementById("studio-dirty-level"),
     game: document.getElementById("studio-dirty-game"),
+    emulator: document.getElementById("studio-dirty-emulator"),
   };
   const assetsPill = document.getElementById("studio-assets-pill");
   const loadAssetsBtn = document.getElementById("studio-btn-load-assets");
   const hiddenDirInput = document.getElementById("studio-hidden-dir-input");
   const dropOverlay = document.getElementById("studio-drop-overlay");
 
-  const tabs = { sprite: null, level: null, game: null };
+  const tabs = { sprite: null, level: null, game: null, emulator: null };
 
   function registerTab(name, mod) {
     tabs[name] = mod;
@@ -3393,14 +3689,23 @@ const Studio = (() => {
   function notifySpriteChange() {
     if (tabs.level && typeof tabs.level.onWorkspaceChange === "function") tabs.level.onWorkspaceChange();
     if (tabs.game && typeof tabs.game.onWorkspaceChange === "function") tabs.game.onWorkspaceChange();
+    if (tabs.emulator && typeof tabs.emulator.onWorkspaceChange === "function") tabs.emulator.onWorkspaceChange();
   }
 
   function notifyLevelChange() {
     if (tabs.game && typeof tabs.game.onWorkspaceChange === "function") tabs.game.onWorkspaceChange();
+    if (tabs.emulator && typeof tabs.emulator.onWorkspaceChange === "function") tabs.emulator.onWorkspaceChange();
+  }
+
+  function notifyGameChange() {
+    if (tabs.emulator && typeof tabs.emulator.onWorkspaceChange === "function") tabs.emulator.onWorkspaceChange();
   }
 
   function setActiveTab(name) {
     if (!panes[name]) return;
+    if (activeTab === "emulator" && name !== "emulator") {
+      if (tabs.emulator && typeof tabs.emulator.onHide === "function") tabs.emulator.onHide();
+    }
     activeTab = name;
     for (const btn of tabButtons) {
       const match = btn.dataset.tab === name;
@@ -3420,6 +3725,7 @@ const Studio = (() => {
     if (tabs.sprite) dirtyDots.sprite.classList.toggle("visible", tabs.sprite.isDirty());
     if (tabs.level) dirtyDots.level.classList.toggle("visible", tabs.level.isDirty());
     if (tabs.game) dirtyDots.game.classList.toggle("visible", tabs.game.isDirty());
+    if (tabs.emulator) dirtyDots.emulator.classList.toggle("visible", tabs.emulator.isDirty());
   }
 
   function updateAssetsPill() {
@@ -3486,6 +3792,9 @@ const Studio = (() => {
       } else if (ev.key === "3") {
         ev.preventDefault();
         setActiveTab("game");
+      } else if (ev.key === "4") {
+        ev.preventDefault();
+        setActiveTab("emulator");
       }
     });
 
@@ -3534,6 +3843,7 @@ const Studio = (() => {
     registerTab,
     notifySpriteChange,
     notifyLevelChange,
+    notifyGameChange,
     getActiveTab: () => activeTab,
     setActiveTab,
     updateDirtyDots,
@@ -5371,6 +5681,9 @@ function formatPlacementArray(arr) {
     if (p.role === "item") {
       return `    { ${base}, "role": "item" }`;
     }
+    if (p.role === "alive") {
+      return `    { ${base}, "role": "alive" }`;
+    }
     return `    { ${base} }`;
   });
   return "[\n" + lines.join(",\n") + "\n  ]";
@@ -5408,6 +5721,8 @@ function clonePlacement(p) {
     copy.switch_id = p.switch_id || "";
   } else if (p.role === "item") {
     copy.role = "item";
+  } else if (p.role === "alive") {
+    copy.role = "alive";
   }
   return copy;
 }
@@ -5721,7 +6036,7 @@ function getPlacementSize(spriteName) {
 function computeAllSolidRects() {
   const rects = [];
   for (const p of state.level.foreground) {
-    if (p.role === "item") continue;
+    if (p.role === "item" || p.role === "alive") continue;
     const rec = state.sprites.get(p.sprite);
     if (!rec) continue;
     const spriteRects = solidRectsFromPixels(rec.pixels, rec.width, rec.height, p.x, p.y);
@@ -5956,7 +6271,7 @@ function drawComposedScene(ctx, scale, options) {
       const arr = state.level[layer];
       for (let i = 0; i < arr.length; i++) {
         const p = arr[i];
-        if (p.role !== "switch" && p.role !== "door" && p.role !== "item") continue;
+        if (p.role !== "switch" && p.role !== "door" && p.role !== "item" && p.role !== "alive") continue;
         const sz = getPlacementSize(p.sprite);
         const rx = p.x * scale;
         const ry = p.y * scale;
@@ -6165,6 +6480,12 @@ function renderLayerList(layerName, containerEl, badgeEl) {
       rb.style.marginLeft = "4px";
       rb.textContent = "ITEM";
       title.appendChild(rb);
+    } else if (p.role === "alive") {
+      const rb = document.createElement("span");
+      rb.className = "badge item";
+      rb.style.marginLeft = "4px";
+      rb.textContent = "ALIVE";
+      title.appendChild(rb);
     }
     const coords = document.createElement("div");
     coords.className = "layer-coords";
@@ -6277,6 +6598,7 @@ function renderInspector() {
         <option value="switch">Switch</option>
         <option value="door">Door</option>
         <option value="item">Item (carriable)</option>
+        <option value="alive">Alive (bouncy item)</option>
       </select>
     </div>
     <div id="lv-inspRoleFields"></div>
@@ -6490,6 +6812,12 @@ function renderInspector() {
         delete target.timer;
       } else if (nextRole === "item") {
         target.role = "item";
+        delete target.id;
+        delete target.mode;
+        delete target.timer;
+        delete target.switch_id;
+      } else if (nextRole === "alive") {
+        target.role = "alive";
         delete target.id;
         delete target.mode;
         delete target.timer;
@@ -8353,6 +8681,1488 @@ return {
 
 })();
 Studio.registerTab("game", GameTab);
+
+/* ==========================================================================
+ * Emulator Tab (Single-Player P1-Only Port of apps/game/)
+ * ========================================================================== */
+const EmulatorTab = (() => {
+  const WIDTH = 64;
+  const HEIGHT = 32;
+  const CUBE_SIZE = 3;
+  const MIN_Y = 0;
+
+  const FRAME_INTERVAL = 0.02;
+  const MAX_DT = 0.05;
+  const EPS = 1e-4;
+
+  const GRAVITY = 95.0;
+  const MAX_FALL_SPEED = 55.0;
+  const JUMP_SPEED = 42.0;
+  const MAX_JUMPS = 2;
+  const MAX_RUN_SPEED = 30.0;
+  const GROUND_ACCEL = 110.0;
+  const GROUND_FRICTION = 95.0;
+  const AIR_ACCEL = 45.0;
+  const AIR_DRAG = 0.0;
+
+  const CUBE_COLOR = "#ffffff";
+  const BLUE_DOT_COLOR = "#0000ff";
+  const SWITCH_FLASH_COLOR = "#ffffff";
+  const SWITCH_FLASH_DURATION = 0.16;
+
+  const THROW_BOOST_VX = 22.0;
+  const THROW_BOOST_VY = 22.0;
+  const ITEM_BOUNCE_Y = 0.42;
+  const ITEM_BOUNCE_X = 0.45;
+  const ITEM_BOUNCE_MIN_VY = 10.0;
+  const ITEM_BOUNCE_VX_DAMP = 0.72;
+  const ITEM_GROUND_FRICTION = 70.0;
+  const ALIVE_BOUNCE_MIN_INTERVAL = 1.2;
+  const ALIVE_BOUNCE_MAX_INTERVAL = 3.5;
+  const ALIVE_BOUNCE_VY = 20.0;
+  function randomAliveInterval() {
+    return ALIVE_BOUNCE_MIN_INTERVAL + Math.random() * (ALIVE_BOUNCE_MAX_INTERVAL - ALIVE_BOUNCE_MIN_INTERVAL);
+  }
+
+  const WRAP_OFFSETS = [0, -WIDTH, WIDTH];
+  const NO_WRAP_OFFSETS = [0];
+
+  const el = {
+    canvas: document.getElementById("em-canvas"),
+    btnPlayPause: document.getElementById("em-btnPlayPause"),
+    btnStep: document.getElementById("em-btnStep"),
+    btnReset: document.getElementById("em-btnReset"),
+    levelBadge: document.getElementById("em-levelBadge"),
+    edgeBadge: document.getElementById("em-edgeBadge"),
+    scaleSelect: document.getElementById("em-scaleSelect"),
+    chkDebug: document.getElementById("em-chkDebug"),
+    errorBanner: document.getElementById("em-errorBanner"),
+    errorText: document.getElementById("em-errorText"),
+    btnDismissError: document.getElementById("em-btnDismissError"),
+    warnBanner: document.getElementById("em-warnBanner"),
+    warnText: document.getElementById("em-warnText"),
+    btnDismissWarn: document.getElementById("em-btnDismissWarn"),
+    hudState: document.getElementById("em-hudState"),
+  };
+
+  const ctx = el.canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+
+  const flashCanvasCache = new WeakMap();
+
+  const keysHeld = {
+    left: false,
+    right: false,
+    jump: false,
+    pickup: false,
+    throw: false,
+  };
+
+  const rt = {
+    initialized: false,
+    halted: false,
+    paused: false,
+    needsSync: false,
+    gameSignature: "",
+    levels: [],
+    levelIndex: 0,
+    wrapX: true,
+    currentLevel: null,
+    interactables: null,
+    player: null,
+    items: [],
+    parkedItems: new Map(),
+    spawnedLevels: new Set(),
+    rafId: 0,
+    lastTime: 0,
+    lastWarnings: "",
+  };
+
+  function showError(msg) {
+    el.errorText.textContent = msg;
+    el.errorBanner.classList.add("visible");
+  }
+
+  function clearError() {
+    el.errorText.textContent = "";
+    el.errorBanner.classList.remove("visible");
+  }
+
+  function showWarn(msg) {
+    if (!msg) {
+      clearWarn();
+      return;
+    }
+    el.warnText.textContent = msg;
+    el.warnBanner.classList.add("visible");
+  }
+
+  function clearWarn() {
+    el.warnText.textContent = "";
+    el.warnBanner.classList.remove("visible");
+  }
+
+  function applyScale() {
+    const scale = parseInt(el.scaleSelect.value, 10) || 10;
+    el.canvas.style.width = WIDTH * scale + "px";
+    el.canvas.style.height = HEIGHT * scale + "px";
+  }
+
+  function pixelCoord(value) {
+    return value >= 0.0 ? Math.trunc(value + 0.5) : Math.trunc(value - 0.5);
+  }
+
+  function approach(val, target, maxDelta) {
+    if (val < target) return Math.min(val + maxDelta, target);
+    if (val > target) return Math.max(val - maxDelta, target);
+    return val;
+  }
+
+  function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh, eps = EPS) {
+    return (
+      ax < bx + bw - eps &&
+      ax + aw > bx + eps &&
+      ay < by + bh - eps &&
+      ay + ah > by + eps
+    );
+  }
+
+  function solidRectsFromPixels(pixels, width, height, offsetX = 0, offsetY = 0) {
+    const rects = [];
+    const active = new Map();
+    for (let row = 0; row < height; row++) {
+      const rowOffset = row * width;
+      const current = new Map();
+      let col = 0;
+      while (col < width) {
+        if (pixels[rowOffset + col] === 0) {
+          col += 1;
+          continue;
+        }
+        const start = col;
+        while (col < width && pixels[rowOffset + col] !== 0) {
+          col += 1;
+        }
+        const len = col - start;
+        const key = start + ":" + len;
+        current.set(key, [start, len]);
+      }
+
+      for (const [key, entry] of Array.from(active.entries())) {
+        if (!current.has(key)) {
+          rects.push([offsetX + entry.start, offsetY + entry.yStart, entry.len, entry.height]);
+          active.delete(key);
+        }
+      }
+
+      for (const [key, span] of current.entries()) {
+        const existing = active.get(key);
+        if (existing) {
+          existing.height += 1;
+        } else {
+          active.set(key, { start: span[0], len: span[1], yStart: row, height: 1 });
+        }
+      }
+    }
+
+    for (const entry of active.values()) {
+      rects.push([offsetX + entry.start, offsetY + entry.yStart, entry.len, entry.height]);
+    }
+    return rects;
+  }
+
+  function buildFlashCanvas(spriteRec) {
+    const cached = flashCanvasCache.get(spriteRec);
+    if (cached) return cached;
+    const c = document.createElement("canvas");
+    c.width = spriteRec.width;
+    c.height = spriteRec.height;
+    const g = c.getContext("2d");
+    const img = g.createImageData(spriteRec.width, spriteRec.height);
+    const data = img.data;
+    const pixels = spriteRec.pixels;
+    for (let i = 0; i < pixels.length; i++) {
+      if (pixels[i] !== 0) {
+        const o = i * 4;
+        data[o] = 255;
+        data[o + 1] = 255;
+        data[o + 2] = 255;
+        data[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    flashCanvasCache.set(spriteRec, c);
+    return c;
+  }
+
+  function buildRuntimeLevel(levelKey) {
+    const raw = Workspace.levels.get(levelKey);
+    if (!raw) {
+      return { ok: false, error: `Level "${levelKey}" is not loaded in the Workspace.` };
+    }
+    const warnings = [];
+    const skySprite = Workspace.sprites.get(raw.sky) || null;
+    if (!skySprite && raw.sky) {
+      warnings.push(`missing sky "${raw.sky}"`);
+    }
+
+    const switches = [];
+    const doors = [];
+    const items = [];
+    const staticSolidRects = [];
+    const solidRects = [];
+
+    function mapPlacements(list, layer) {
+      const out = [];
+      for (const rawP of list || []) {
+        const sprite = Workspace.sprites.get(rawP.sprite) || null;
+        if (!sprite) {
+          warnings.push(`missing sprite "${rawP.sprite}"`);
+        }
+        const role = rawP.role || null;
+        let hitRects = [];
+        let pSolidRects = [];
+        if (sprite) {
+          if (role === "item" || role === "alive") {
+            hitRects = [[rawP.x, rawP.y, sprite.width, sprite.height]];
+          } else if (role !== null || layer === "foreground") {
+            hitRects = solidRectsFromPixels(
+              sprite.pixels,
+              sprite.width,
+              sprite.height,
+              rawP.x,
+              rawP.y
+            );
+          }
+          if (layer === "foreground" && role !== "item" && role !== "alive") {
+            pSolidRects = hitRects;
+          }
+        }
+        const placement = {
+          spriteName: rawP.sprite,
+          sprite,
+          x: rawP.x,
+          y: rawP.y,
+          layer,
+          role,
+          id: rawP.id || null,
+          mode: rawP.mode || null,
+          timer: rawP.timer != null ? Number(rawP.timer) : null,
+          switchId: rawP.switch_id || "",
+          hitRects,
+          solidRects: pSolidRects,
+        };
+        out.push(placement);
+        if (role === "switch") {
+          switches.push(placement);
+        } else if (role === "door") {
+          doors.push(placement);
+        } else if (role === "item" || role === "alive") {
+          items.push(placement);
+        }
+        if (pSolidRects.length > 0) {
+          solidRects.push(...pSolidRects);
+          if (role !== "door") {
+            staticSolidRects.push(...pSolidRects);
+          }
+        }
+      }
+      return out;
+    }
+
+    const background = mapPlacements(raw.background, "background");
+    const foreground = mapPlacements(raw.foreground, "foreground");
+    const spawnPoint =
+      Array.isArray(raw.spawn_points) && raw.spawn_points.length > 0 && Array.isArray(raw.spawn_points[0])
+        ? [raw.spawn_points[0][0], raw.spawn_points[0][1]]
+        : [10, 28];
+
+    return {
+      ok: true,
+      level: {
+        key: levelKey,
+        name: raw.name || levelKey,
+        sky: skySprite,
+        background,
+        foreground,
+        switches,
+        doors,
+        items,
+        staticSolidRects,
+        solidRects,
+        spawnPoint,
+        warnings,
+      },
+    };
+  }
+
+  function createInteractableState(level) {
+    const switches = level.switches.map((placement) => ({
+      placement,
+      id: placement.id,
+      mode: placement.mode,
+      duration: placement.timer != null ? Number(placement.timer) : 0.0,
+      solid: placement.layer === "foreground",
+      rects: placement.hitRects,
+      active: false,
+      timeLeft: 0.0,
+      wasTouching: false,
+      flashLeft: 0.0,
+    }));
+    const switchesById = new Map();
+    for (const sw of switches) {
+      if (sw.id) switchesById.set(sw.id, sw);
+    }
+    const doors = level.doors.map((placement) => ({
+      placement,
+      switchId: placement.switchId || "",
+      solidRects: placement.solidRects,
+      open: false,
+    }));
+    return {
+      switches,
+      switchesById,
+      doors,
+      staticSolidRects: level.staticSolidRects.slice(),
+      activeSolidRects: level.solidRects.slice(),
+    };
+  }
+
+  function rebuildActiveSolidRects(state) {
+    const rects = state.staticSolidRects.slice();
+    for (const door of state.doors) {
+      if (!door.open && door.solidRects.length > 0) {
+        rects.push(...door.solidRects);
+      }
+    }
+    state.activeSolidRects = rects;
+  }
+
+  function hasRectSolidOverlap(x, y, w, h, solidRects, wrapX) {
+    if (!solidRects || solidRects.length === 0) return false;
+    const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
+    for (const [rx, ry, rw, rh] of solidRects) {
+      for (const off of offsets) {
+        if (rectsOverlap(x, y, w, h, rx + off, ry, rw, rh, EPS)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function isRectGroundedAt(x, y, w, h, solidRects, wrapX) {
+    if (!solidRects || solidRects.length === 0) return false;
+    const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
+    const bottom = y + h;
+    for (const [rx, ry, rw] of solidRects) {
+      if (Math.abs(bottom - ry) > EPS) continue;
+      for (const off of offsets) {
+        const bx = rx + off;
+        if (x < bx + rw - EPS && x + w > bx + EPS) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function rectOverlapsRects(ax, ay, aw, ah, rects, wrapX) {
+    return hasRectSolidOverlap(ax, ay, aw, ah, rects, wrapX);
+  }
+
+  function rectTouchesRects(ax, ay, aw, ah, rects, wrapX) {
+    if (!rects || rects.length === 0) return false;
+    const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
+    for (const [rx, ry, rw, rh] of rects) {
+      const yOverlap = ay < ry + rh - EPS && ay + ah > ry + EPS;
+      const yTouch = Math.abs(ay + ah - ry) <= EPS || Math.abs(ry + rh - ay) <= EPS;
+      for (const off of offsets) {
+        const bx = rx + off;
+        const xOverlap = ax < bx + rw - EPS && ax + aw > bx + EPS;
+        const xTouch = Math.abs(ax + aw - bx) <= EPS || Math.abs(bx + rw - ax) <= EPS;
+        if ((xOverlap && (yOverlap || yTouch)) || (yOverlap && xTouch)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function updateInteractables(state, player, dt, wrapX, items) {
+    for (const sw of state.switches) {
+      const prevActive = sw.active;
+      const checkRects = sw.solid ? rectTouchesRects : rectOverlapsRects;
+      let touching = checkRects(player.x, player.y, CUBE_SIZE, CUBE_SIZE, sw.rects, wrapX);
+      if (!touching && items.length > 0) {
+        for (const item of items) {
+          if (checkRects(item.x, item.y, item.width, item.height, sw.rects, wrapX)) {
+            touching = true;
+            break;
+          }
+        }
+      }
+      const entered = touching && !sw.wasTouching;
+      sw.wasTouching = touching;
+
+      if (sw.mode === "toggle") {
+        if (entered) sw.active = !sw.active;
+      } else {
+        if (touching) {
+          sw.active = true;
+          sw.timeLeft = sw.duration;
+        } else if (sw.active) {
+          sw.timeLeft -= dt;
+          if (sw.timeLeft <= 0.0) {
+            sw.timeLeft = 0.0;
+            sw.active = false;
+          }
+        }
+      }
+
+      if (sw.active !== prevActive) {
+        sw.flashLeft = SWITCH_FLASH_DURATION;
+      } else if (sw.flashLeft > 0.0) {
+        sw.flashLeft = Math.max(0.0, sw.flashLeft - dt);
+      }
+    }
+
+    let doorsChanged = false;
+    for (const door of state.doors) {
+      const sw = door.switchId ? state.switchesById.get(door.switchId) : null;
+      const wantOpen = sw ? Boolean(sw.active) : false;
+      let newOpen = false;
+      if (wantOpen) {
+        newOpen = true;
+      } else if (door.open && door.solidRects.length > 0) {
+        newOpen = rectOverlapsRects(
+          player.x,
+          player.y,
+          CUBE_SIZE,
+          CUBE_SIZE,
+          door.solidRects,
+          wrapX
+        );
+      }
+      if (newOpen !== door.open) {
+        door.open = newOpen;
+        doorsChanged = true;
+      }
+    }
+
+    if (doorsChanged) {
+      rebuildActiveSolidRects(state);
+    }
+  }
+
+  function resolveFacingDir(preferDir, fallbackFacing) {
+    if (preferDir > 0) return 1;
+    if (preferDir < 0) return -1;
+    return fallbackFacing < 0 ? -1 : 1;
+  }
+
+  function computeThrowVelocity(carrier, dirX) {
+    const dir = resolveFacingDir(dirX, carrier.facing);
+    return {
+      vx: carrier.vx + dir * THROW_BOOST_VX,
+      vy: carrier.vy - THROW_BOOST_VY,
+    };
+  }
+
+  function applyHorizontalVelocity(vx, moveX, grounded, dt) {
+    if (moveX !== 0) {
+      const accel = grounded ? GROUND_ACCEL : AIR_ACCEL;
+      return approach(vx, moveX * MAX_RUN_SPEED, accel * dt);
+    }
+    const drag = grounded ? GROUND_FRICTION : AIR_DRAG;
+    if (drag <= 0.0) return vx;
+    return approach(vx, 0.0, drag * dt);
+  }
+
+  function applyHorizontalStep(x, y, vx, dt, solidRects, wrapX) {
+    const dx = vx * dt;
+    if (dx === 0.0) return { x, vx, transition: 0 };
+    const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
+    let bestX = x + dx;
+    let hit = false;
+
+    if (dx > 0.0) {
+      for (const [rx, ry, rw, rh] of solidRects) {
+        if (!(y < ry + rh - EPS && y + CUBE_SIZE > ry + EPS)) continue;
+        for (const off of offsets) {
+          const bx = rx + off;
+          if (bx >= x + CUBE_SIZE - EPS && bx < bestX + CUBE_SIZE) {
+            bestX = bx - CUBE_SIZE;
+            hit = true;
+          }
+        }
+      }
+    } else {
+      for (const [rx, ry, rw, rh] of solidRects) {
+        if (!(y < ry + rh - EPS && y + CUBE_SIZE > ry + EPS)) continue;
+        for (const off of offsets) {
+          const br = rx + off + rw;
+          if (br <= x + EPS && br > bestX) {
+            bestX = br;
+            hit = true;
+          }
+        }
+      }
+    }
+
+    const nextVx = hit ? 0.0 : vx;
+    if (wrapX) {
+      const wrapped = ((bestX % WIDTH) + WIDTH) % WIDTH;
+      return { x: wrapped, vx: nextVx, transition: 0 };
+    }
+    if (bestX >= WIDTH) {
+      return { x: bestX, vx: nextVx, transition: 1 };
+    }
+    if (bestX + CUBE_SIZE <= 0.0) {
+      return { x: bestX, vx: nextVx, transition: -1 };
+    }
+    return { x: bestX, vx: nextVx, transition: 0 };
+  }
+
+  function applyVerticalStep(x, y, vy, dt, solidRects, wrapX) {
+    const dy = vy * dt;
+    const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
+    let bestY = y + dy;
+    let hit = false;
+
+    if (dy >= 0.0) {
+      for (const [rx, ry, rw] of solidRects) {
+        let xHit = false;
+        for (const off of offsets) {
+          const bx = rx + off;
+          if (x < bx + rw - EPS && x + CUBE_SIZE > bx + EPS) {
+            xHit = true;
+            break;
+          }
+        }
+        if (!xHit) continue;
+        if (ry >= y + CUBE_SIZE - EPS && ry <= bestY + CUBE_SIZE + EPS) {
+          const cand = ry - CUBE_SIZE;
+          if (!hit || cand < bestY) {
+            bestY = cand;
+            hit = true;
+          }
+        }
+      }
+      return { y: bestY, vy: hit ? 0.0 : vy, grounded: hit };
+    }
+
+    if (bestY < MIN_Y) {
+      bestY = MIN_Y;
+      hit = true;
+    }
+    for (const [rx, ry, rw, rh] of solidRects) {
+      let xHit = false;
+      for (const off of offsets) {
+        const bx = rx + off;
+        if (x < bx + rw - EPS && x + CUBE_SIZE > bx + EPS) {
+          xHit = true;
+          break;
+        }
+      }
+      if (!xHit) continue;
+      const bb = ry + rh;
+      if (bb <= y + EPS && bb >= bestY - EPS) {
+        if (!hit || bb > bestY) {
+          bestY = bb;
+          hit = true;
+        }
+      }
+    }
+    return { y: bestY, vy: hit ? 0.0 : vy, grounded: false };
+  }
+
+  function resolveSafeY(x, targetY, solidRects) {
+    let y = Math.max(MIN_Y, Math.min(HEIGHT - CUBE_SIZE, targetY));
+    for (let i = 0; i < 4; i++) {
+      let moved = false;
+      for (const [rx, ry, rw, rh] of solidRects) {
+        if (rectsOverlap(x, y, CUBE_SIZE, CUBE_SIZE, rx, ry, rw, rh, EPS)) {
+          const above = ry - CUBE_SIZE;
+          if (above >= MIN_Y) {
+            y = above;
+          } else {
+            y = Math.min(HEIGHT - CUBE_SIZE, ry + rh);
+          }
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    return y;
+  }
+
+  function createItemsFromLevel(level) {
+    return level.items
+      .filter((p) => p.sprite != null)
+      .map((p) => ({
+        spriteName: p.spriteName,
+        sprite: p.sprite,
+        width: p.sprite.width,
+        height: p.sprite.height,
+        x: p.x,
+        y: p.y,
+        vx: 0.0,
+        vy: 0.0,
+        grounded: false,
+        carriedBy: null,
+        isAlive: p.role === "alive",
+        flipX: false,
+        aliveTimer: p.role === "alive" ? randomAliveInterval() : 0.0,
+      }));
+  }
+
+  function parkLevelItems(levelKey, items, parkedItems) {
+    const carried = [];
+    const staying = [];
+    for (const item of items) {
+      if (item.carriedBy !== null) carried.push(item);
+      else staying.push(item);
+    }
+    parkedItems.set(levelKey, staying);
+    return carried;
+  }
+
+  function acquireLevelItems(level, spawnedLevels, parkedItems, carriedItems) {
+    let levelItems;
+    if (spawnedLevels.has(level.key)) {
+      levelItems = parkedItems.get(level.key) || [];
+      parkedItems.delete(level.key);
+    } else {
+      levelItems = createItemsFromLevel(level);
+      spawnedLevels.add(level.key);
+    }
+    return carriedItems.length > 0 ? levelItems.concat(carriedItems) : levelItems;
+  }
+
+  function playerTouchesItem(player, item, wrapX) {
+    const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
+    const px = player.x;
+    const py = player.y;
+    const iw = item.width;
+    const ih = item.height;
+    const iy = item.y;
+    const yOverlap = py < iy + ih - EPS && py + CUBE_SIZE > iy + EPS;
+    const yTouch = Math.abs(py + CUBE_SIZE - iy) <= EPS || Math.abs(iy + ih - py) <= EPS;
+    for (const off of offsets) {
+      const ix = item.x + off;
+      const xOverlap = px < ix + iw - EPS && px + CUBE_SIZE > ix + EPS;
+      const xTouch = Math.abs(px + CUBE_SIZE - ix) <= EPS || Math.abs(ix + iw - px) <= EPS;
+      if ((xOverlap && (yOverlap || yTouch)) || (yOverlap && xTouch)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function findPickupItem(player, items, wrapX) {
+    const pCx = player.x + CUBE_SIZE * 0.5;
+    const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
+    let best = null;
+    let bestDist = Infinity;
+    for (const item of items) {
+      if (item.carriedBy !== null) continue;
+      if (!playerTouchesItem(player, item, wrapX)) continue;
+      const baseCx = item.x + item.width * 0.5;
+      let dist = Infinity;
+      for (const off of offsets) {
+        const cand = Math.abs(baseCx + off - pCx);
+        if (cand < dist) dist = cand;
+      }
+      if (dist < bestDist) {
+        best = item;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  function syncItemToCarrier(item, carrier, wrapX) {
+    let x = carrier.x + (CUBE_SIZE - item.width) * 0.5;
+    if (wrapX) x = ((x % WIDTH) + WIDTH) % WIDTH;
+    item.x = x;
+    item.y = carrier.y - item.height;
+    item.vx = carrier.vx;
+    item.vy = carrier.vy;
+    item.grounded = false;
+  }
+
+  function syncCarriedItems(items, wrapX) {
+    for (const item of items) {
+      if (item.carriedBy !== null) {
+        syncItemToCarrier(item, item.carriedBy, wrapX);
+      }
+    }
+  }
+
+  function attachItemCarry(carrier, item, wrapX) {
+    if (carrier.carrying !== null || item.carriedBy !== null) return false;
+    carrier.carrying = item;
+    item.carriedBy = carrier;
+    syncItemToCarrier(item, carrier, wrapX);
+    return true;
+  }
+
+  function detachItemCarry(carrier, item, solidRects, wrapX, preferDir) {
+    const firstDir = resolveFacingDir(preferDir, carrier.facing);
+    carrier.carrying = null;
+    item.carriedBy = null;
+
+    const candY = carrier.y + CUBE_SIZE - item.height;
+    const maxX = WIDTH - item.width;
+    for (const side of [firstDir, -firstDir]) {
+      let candX = side > 0 ? carrier.x + CUBE_SIZE : carrier.x - item.width;
+      if (wrapX) {
+        candX = ((candX % WIDTH) + WIDTH) % WIDTH;
+      } else if (candX < 0.0 || candX > maxX) {
+        continue;
+      }
+      if (!hasRectSolidOverlap(candX, candY, item.width, item.height, solidRects, wrapX)) {
+        item.x = candX;
+        item.y = candY;
+        item.vx = 0.0;
+        item.vy = 0.0;
+        item.grounded = isRectGroundedAt(item.x, item.y, item.width, item.height, solidRects, wrapX);
+        return true;
+      }
+    }
+
+    let topX = carrier.x + (CUBE_SIZE - item.width) * 0.5;
+    if (wrapX) topX = ((topX % WIDTH) + WIDTH) % WIDTH;
+    else topX = Math.max(0.0, Math.min(maxX, topX));
+    item.x = topX;
+    item.y = Math.max(MIN_Y, carrier.y - item.height);
+    item.vx = 0.0;
+    item.vy = 0.0;
+    item.grounded = false;
+    return false;
+  }
+
+  function throwItem(carrier, item, dirX, solidRects, wrapX) {
+    carrier.carrying = null;
+    item.carriedBy = null;
+
+    let startX = carrier.x + (CUBE_SIZE - item.width) * 0.5;
+    if (wrapX) {
+      startX = ((startX % WIDTH) + WIDTH) % WIDTH;
+    } else {
+      startX = Math.max(0.0, Math.min(WIDTH - item.width, startX));
+    }
+    let startY = Math.max(MIN_Y, carrier.y - item.height);
+    if (hasRectSolidOverlap(startX, startY, item.width, item.height, solidRects, wrapX)) {
+      const altY = carrier.y + CUBE_SIZE - item.height;
+      if (!hasRectSolidOverlap(startX, altY, item.width, item.height, solidRects, wrapX)) {
+        startY = altY;
+      }
+    }
+    item.x = startX;
+    item.y = startY;
+    const vel = computeThrowVelocity(carrier, dirX);
+    item.vx = vel.vx;
+    item.vy = vel.vy;
+    item.grounded = false;
+  }
+
+  function resolveItemHoriz(x, y, w, h, dx, solidRects, wrapX) {
+    if (dx === 0.0) return { x, hit: false };
+    const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
+    let bestX = x + dx;
+    let hit = false;
+    if (dx > 0.0) {
+      for (const [rx, ry, rw, rh] of solidRects) {
+        if (!(y < ry + rh - EPS && y + h > ry + EPS)) continue;
+        for (const off of offsets) {
+          const bx = rx + off;
+          if (bx >= x + w - EPS && bx < bestX + w) {
+            bestX = bx - w;
+            hit = true;
+          }
+        }
+      }
+      if (!wrapX && bestX > WIDTH - w) {
+        bestX = WIDTH - w;
+        hit = true;
+      }
+    } else {
+      for (const [rx, ry, rw, rh] of solidRects) {
+        if (!(y < ry + rh - EPS && y + h > ry + EPS)) continue;
+        for (const off of offsets) {
+          const br = rx + off + rw;
+          if (br <= x + EPS && br > bestX) {
+            bestX = br;
+            hit = true;
+          }
+        }
+      }
+      if (!wrapX && bestX < 0.0) {
+        bestX = 0.0;
+        hit = true;
+      }
+    }
+    return { x: bestX, hit };
+  }
+
+  function resolveItemVert(x, y, w, h, dy, solidRects, wrapX) {
+    const offsets = wrapX ? WRAP_OFFSETS : NO_WRAP_OFFSETS;
+    let bestY = y + dy;
+    let hit = false;
+    if (dy >= 0.0) {
+      for (const [rx, ry, rw] of solidRects) {
+        let xHit = false;
+        for (const off of offsets) {
+          const bx = rx + off;
+          if (x < bx + rw - EPS && x + w > bx + EPS) {
+            xHit = true;
+            break;
+          }
+        }
+        if (!xHit) continue;
+        if (ry >= y + h - EPS && ry <= bestY + h + EPS) {
+          const cand = ry - h;
+          if (!hit || cand < bestY) {
+            bestY = cand;
+            hit = true;
+          }
+        }
+      }
+      return { y: bestY, hit };
+    }
+    if (bestY < MIN_Y) {
+      bestY = MIN_Y;
+      hit = true;
+    }
+    for (const [rx, ry, rw, rh] of solidRects) {
+      let xHit = false;
+      for (const off of offsets) {
+        const bx = rx + off;
+        if (x < bx + rw - EPS && x + w > bx + EPS) {
+          xHit = true;
+          break;
+        }
+      }
+      if (!xHit) continue;
+      const bb = ry + rh;
+      if (bb <= y + EPS && bb >= bestY - EPS) {
+        if (!hit || bb > bestY) {
+          bestY = bb;
+          hit = true;
+        }
+      }
+    }
+    return { y: bestY, hit };
+  }
+
+  function updateItems(items, dt, solidRects, wrapX) {
+    for (const item of items) {
+      if (item.carriedBy !== null) continue;
+      const w = item.width;
+      const h = item.height;
+
+      if (item.grounded && !isRectGroundedAt(item.x, item.y, w, h, solidRects, wrapX)) {
+        item.grounded = false;
+      }
+      if (item.isAlive && item.grounded) {
+        item.aliveTimer -= dt;
+        if (item.aliveTimer <= 0.0) {
+          item.flipX = !item.flipX;
+          item.vy = -ALIVE_BOUNCE_VY;
+          item.grounded = false;
+          item.aliveTimer = randomAliveInterval();
+        }
+      }
+      if (item.grounded) {
+        item.vx = approach(item.vx, 0.0, ITEM_GROUND_FRICTION * dt);
+      }
+
+      const dx = item.vx * dt;
+      if (dx !== 0.0) {
+        const hRes = resolveItemHoriz(item.x, item.y, w, h, dx, solidRects, wrapX);
+        item.x = hRes.x;
+        if (hRes.hit) {
+          item.vx = -item.vx * ITEM_BOUNCE_X;
+          if (Math.abs(item.vx) < 2.0) item.vx = 0.0;
+        }
+        if (wrapX) item.x = ((item.x % WIDTH) + WIDTH) % WIDTH;
+      }
+
+      if (!item.grounded) {
+        item.vy = Math.min(item.vy + GRAVITY * dt, MAX_FALL_SPEED);
+        const dy = item.vy * dt;
+        const vRes = resolveItemVert(item.x, item.y, w, h, dy, solidRects, wrapX);
+        item.y = vRes.y;
+        if (vRes.hit) {
+          if (dy >= 0.0) {
+            const rebound = item.vy * ITEM_BOUNCE_Y;
+            if (item.vy > 0.0 && rebound >= ITEM_BOUNCE_MIN_VY) {
+              item.vy = -rebound;
+              item.vx *= ITEM_BOUNCE_VX_DAMP;
+              item.grounded = false;
+            } else {
+              item.vy = 0.0;
+              item.grounded = true;
+            }
+          } else {
+            item.vy = 0.0;
+          }
+        }
+      }
+    }
+  }
+
+  function clearKeysHeld() {
+    keysHeld.left = false;
+    keysHeld.right = false;
+    keysHeld.jump = false;
+    keysHeld.pickup = false;
+    keysHeld.throw = false;
+  }
+
+  function updateToolbarBadges() {
+    if (!rt.levels || rt.levels.length === 0) {
+      el.levelBadge.textContent = "No game";
+      el.edgeBadge.textContent = "Idle";
+      el.edgeBadge.className = "badge";
+    } else {
+      const key = rt.levels[rt.levelIndex] || "?";
+      el.levelBadge.textContent = `${rt.levelIndex + 1}/${rt.levels.length}: ${key}`;
+      if (rt.wrapX) {
+        el.edgeBadge.textContent = "Wrap";
+        el.edgeBadge.className = "badge ok";
+      } else {
+        el.edgeBadge.textContent = "Transitions";
+        el.edgeBadge.className = "badge accent";
+      }
+    }
+    el.btnPlayPause.textContent = rt.paused ? "Play" : "Pause";
+    el.btnStep.disabled = rt.halted || !rt.paused;
+    el.btnPlayPause.disabled = rt.halted;
+  }
+
+  function loadLevelAtIndex(index, carriedItems, transitionDir) {
+    const levelKey = rt.levels[index];
+    const res = buildRuntimeLevel(levelKey);
+    if (!res.ok) {
+      rt.halted = true;
+      rt.currentLevel = null;
+      rt.interactables = null;
+      stopLoop();
+      showError(res.error);
+      updateToolbarBadges();
+      renderFrame();
+      return false;
+    }
+
+    rt.halted = false;
+    clearError();
+    rt.levelIndex = index;
+    rt.currentLevel = res.level;
+    rt.interactables = createInteractableState(res.level);
+    rt.items = acquireLevelItems(
+      res.level,
+      rt.spawnedLevels,
+      rt.parkedItems,
+      carriedItems || []
+    );
+
+    if (res.level.warnings.length > 0) {
+      const unique = Array.from(new Set(res.level.warnings));
+      rt.lastWarnings = unique.join(", ");
+      showWarn(`Level "${levelKey}": ${rt.lastWarnings}`);
+    } else {
+      rt.lastWarnings = "";
+      clearWarn();
+    }
+
+    if (!rt.player || transitionDir === 0) {
+      const [sx, sy] = res.level.spawnPoint;
+      rt.player = {
+        x: sx,
+        y: sy,
+        vx: 0.0,
+        vy: 0.0,
+        grounded: isRectGroundedAt(sx, sy, CUBE_SIZE, CUBE_SIZE, rt.interactables.activeSolidRects, rt.wrapX),
+        jumpsLeft: MAX_JUMPS,
+        facing: 1,
+        carrying: null,
+        prevJumpHeld: false,
+        prevPickupHeld: false,
+        prevThrowHeld: false,
+      };
+    } else {
+      const entryX = transitionDir > 0 ? 0.0 : WIDTH - CUBE_SIZE;
+      rt.player.x = entryX;
+      rt.player.y = resolveSafeY(entryX, rt.player.y, rt.interactables.activeSolidRects);
+      rt.player.jumpsLeft = MAX_JUMPS;
+      rt.player.grounded = isRectGroundedAt(
+        rt.player.x,
+        rt.player.y,
+        CUBE_SIZE,
+        CUBE_SIZE,
+        rt.interactables.activeSolidRects,
+        rt.wrapX
+      );
+      syncCarriedItems(rt.items, rt.wrapX);
+    }
+
+    updateToolbarBadges();
+    return true;
+  }
+
+  function refreshCurrentLevelAssets() {
+    if (rt.halted && rt.levels && rt.levels.length > 0 && Workspace.levels.has(rt.levels[rt.levelIndex])) {
+      loadLevelAtIndex(rt.levelIndex, [], 0);
+      renderFrame();
+      if (!rt.paused && Studio.getActiveTab() === "emulator") startLoop();
+      return;
+    }
+    if (!rt.currentLevel || !rt.player || rt.halted) return;
+    const prevSwitches = new Map();
+    if (rt.interactables) {
+      for (const sw of rt.interactables.switches) {
+        prevSwitches.set(sw.id, {
+          active: sw.active,
+          timeLeft: sw.timeLeft,
+          wasTouching: sw.wasTouching,
+          flashLeft: sw.flashLeft,
+        });
+      }
+    }
+    const prevDoors = new Map();
+    if (rt.interactables) {
+      rt.interactables.doors.forEach((d, idx) => prevDoors.set(idx, d.open));
+    }
+
+    const res = buildRuntimeLevel(rt.currentLevel.key);
+    if (!res.ok) {
+      rt.halted = true;
+      showError(res.error);
+      updateToolbarBadges();
+      renderFrame();
+      return;
+    }
+
+    rt.currentLevel = res.level;
+    rt.interactables = createInteractableState(res.level);
+    for (const sw of rt.interactables.switches) {
+      const prev = prevSwitches.get(sw.id);
+      if (prev) {
+        sw.active = prev.active;
+        sw.timeLeft = prev.timeLeft;
+        sw.wasTouching = prev.wasTouching;
+        sw.flashLeft = prev.flashLeft;
+      }
+    }
+    rt.interactables.doors.forEach((d, idx) => {
+      if (prevDoors.has(idx)) d.open = prevDoors.get(idx);
+    });
+    rebuildActiveSolidRects(rt.interactables);
+
+    for (const item of rt.items) {
+      const updated = Workspace.sprites.get(item.spriteName) || null;
+      if (updated) {
+        item.sprite = updated;
+        item.width = updated.width;
+        item.height = updated.height;
+      }
+    }
+
+    if (res.level.warnings.length > 0) {
+      showWarn(`Level "${res.level.key}": ${Array.from(new Set(res.level.warnings)).join(", ")}`);
+    } else {
+      clearWarn();
+    }
+    renderFrame();
+  }
+
+  function resetGame() {
+    const game = GameTab.getState().game;
+    const levels = Array.isArray(game && game.levels) ? game.levels.slice() : [];
+    rt.initialized = true;
+    rt.needsSync = false;
+    rt.gameSignature = levels.join("\n");
+    rt.levels = levels;
+    rt.levelIndex = 0;
+    rt.wrapX = levels.length === 1;
+    rt.parkedItems.clear();
+    rt.spawnedLevels.clear();
+    rt.items = [];
+    rt.player = null;
+    clearKeysHeld();
+
+    if (levels.length === 0) {
+      rt.halted = true;
+      rt.currentLevel = null;
+      rt.interactables = null;
+      stopLoop();
+      clearWarn();
+      showError("No levels in active game. Add levels in the Game tab or click Load Assets Folder.");
+      updateToolbarBadges();
+      renderFrame();
+      return;
+    }
+
+    const ok = loadLevelAtIndex(0, [], 0);
+    renderFrame();
+    if (ok && !rt.paused && Studio.getActiveTab() === "emulator") {
+      startLoop();
+    }
+  }
+
+  function stepTick(dt) {
+    if (rt.halted || !rt.currentLevel || !rt.player || !rt.interactables) return;
+    const clampedDt = Math.min(Math.max(dt, 0.0), MAX_DT);
+    const p = rt.player;
+    const solidRects = rt.interactables.activeSolidRects;
+
+    const moveX = (keysHeld.right ? 1 : 0) - (keysHeld.left ? 1 : 0);
+    if (moveX !== 0) p.facing = moveX;
+
+    const jumpPressed = keysHeld.jump && !p.prevJumpHeld;
+    const pickupPressed = keysHeld.pickup && !p.prevPickupHeld;
+    const throwPressed = keysHeld.throw && !p.prevThrowHeld;
+    p.prevJumpHeld = keysHeld.jump;
+    p.prevPickupHeld = keysHeld.pickup;
+    p.prevThrowHeld = keysHeld.throw;
+
+    if (throwPressed && p.carrying !== null) {
+      throwItem(p, p.carrying, moveX, solidRects, rt.wrapX);
+    } else if (pickupPressed) {
+      if (p.carrying !== null) {
+        detachItemCarry(p, p.carrying, solidRects, rt.wrapX, moveX);
+      } else {
+        const target = findPickupItem(p, rt.items, rt.wrapX);
+        if (target) attachItemCarry(p, target, rt.wrapX);
+      }
+    }
+
+    if (jumpPressed && p.jumpsLeft > 0) {
+      p.vy = -JUMP_SPEED;
+      p.jumpsLeft -= 1;
+      p.grounded = false;
+    }
+
+    p.vx = applyHorizontalVelocity(p.vx, moveX, p.grounded, clampedDt);
+    const hRes = applyHorizontalStep(p.x, p.y, p.vx, clampedDt, solidRects, rt.wrapX);
+    p.x = hRes.x;
+    p.vx = hRes.vx;
+
+    if (hRes.transition !== 0) {
+      const carried = parkLevelItems(rt.currentLevel.key, rt.items, rt.parkedItems);
+      const count = rt.levels.length;
+      const nextIdx = (rt.levelIndex + hRes.transition + count) % count;
+      loadLevelAtIndex(nextIdx, carried, hRes.transition);
+      return;
+    }
+
+    p.vy = Math.min(p.vy + GRAVITY * clampedDt, MAX_FALL_SPEED);
+    const vRes = applyVerticalStep(p.x, p.y, p.vy, clampedDt, solidRects, rt.wrapX);
+    p.y = vRes.y;
+    p.vy = vRes.vy;
+    p.grounded = vRes.grounded;
+    if (p.grounded) p.jumpsLeft = MAX_JUMPS;
+
+    syncCarriedItems(rt.items, rt.wrapX);
+    updateItems(rt.items, clampedDt, solidRects, rt.wrapX);
+    updateInteractables(rt.interactables, p, clampedDt, rt.wrapX, rt.items);
+  }
+
+  function drawPlacement(placement, flashSet) {
+    if (!placement.sprite) return;
+    const isFlashing = flashSet.has(placement);
+    const img = isFlashing ? buildFlashCanvas(placement.sprite) : placement.sprite.canvas;
+    ctx.drawImage(img, placement.x, placement.y);
+  }
+
+  function drawPlayer(player) {
+    const px = pixelCoord(player.x);
+    const py = pixelCoord(player.y);
+    ctx.fillStyle = CUBE_COLOR;
+    ctx.fillRect(px, py, CUBE_SIZE, CUBE_SIZE);
+    ctx.fillStyle = BLUE_DOT_COLOR;
+    ctx.fillRect(px + 1, py + 1, 1, 1);
+    if (rt.wrapX && px > WIDTH - CUBE_SIZE) {
+      const wx = px - WIDTH;
+      ctx.fillStyle = CUBE_COLOR;
+      ctx.fillRect(wx, py, CUBE_SIZE, CUBE_SIZE);
+      ctx.fillStyle = BLUE_DOT_COLOR;
+      ctx.fillRect(wx + 1, py + 1, 1, 1);
+    }
+  }
+
+  function drawDebugOverlay() {
+    ctx.save();
+    ctx.lineWidth = 0.25;
+    if (rt.interactables) {
+      ctx.strokeStyle = "rgba(94, 194, 122, 0.9)";
+      for (const [rx, ry, rw, rh] of rt.interactables.activeSolidRects) {
+        ctx.strokeRect(rx + 0.125, ry + 0.125, rw - 0.25, rh - 0.25);
+      }
+      ctx.strokeStyle = "rgba(229, 181, 103, 0.95)";
+      for (const sw of rt.interactables.switches) {
+        for (const [rx, ry, rw, rh] of sw.rects) {
+          ctx.strokeRect(rx + 0.125, ry + 0.125, rw - 0.25, rh - 0.25);
+        }
+      }
+      ctx.strokeStyle = "rgba(224, 93, 111, 0.95)";
+      for (const door of rt.interactables.doors) {
+        for (const [rx, ry, rw, rh] of door.solidRects) {
+          ctx.strokeRect(rx + 0.125, ry + 0.125, rw - 0.25, rh - 0.25);
+        }
+      }
+    }
+    ctx.strokeStyle = "rgba(86, 204, 242, 0.95)";
+    for (const item of rt.items) {
+      ctx.strokeRect(item.x + 0.125, item.y + 0.125, item.width - 0.25, item.height - 0.25);
+    }
+    if (rt.player) {
+      ctx.strokeStyle = "rgba(76, 139, 245, 1)";
+      ctx.strokeRect(rt.player.x + 0.125, rt.player.y + 0.125, CUBE_SIZE - 0.25, CUBE_SIZE - 0.25);
+    }
+    ctx.restore();
+  }
+
+  function updateHud() {
+    if (rt.halted || !rt.player || !rt.currentLevel) {
+      el.hudState.textContent = "Stopped";
+      return;
+    }
+    const p = rt.player;
+    const parts = [
+      `pos=(${p.x.toFixed(1)}, ${p.y.toFixed(1)})`,
+      `vel=(${p.vx.toFixed(1)}, ${p.vy.toFixed(1)})`,
+      `jumps=${p.jumpsLeft}/${MAX_JUMPS}`,
+      `grounded=${p.grounded ? "y" : "n"}`,
+    ];
+    if (p.carrying) {
+      parts.push(`carrying=${p.carrying.spriteName}`);
+    }
+    if (rt.interactables && rt.interactables.switches.length > 0) {
+      const swParts = rt.interactables.switches.map((sw) => {
+        if (!sw.active) return `${sw.id}:off`;
+        return sw.mode === "timer" ? `${sw.id}:on(${sw.timeLeft.toFixed(1)}s)` : `${sw.id}:on`;
+      });
+      parts.push(`sw=[${swParts.join(" ")}]`);
+    }
+    el.hudState.textContent = parts.join(" · ");
+  }
+
+  function renderFrame() {
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    if (!rt.currentLevel || !rt.player || !rt.interactables) {
+      updateHud();
+      return;
+    }
+
+    const level = rt.currentLevel;
+    const flashSet = new Set();
+    const openDoorPlacements = new Set();
+    for (const sw of rt.interactables.switches) {
+      if (sw.flashLeft > 0.0) flashSet.add(sw.placement);
+    }
+    for (const door of rt.interactables.doors) {
+      if (door.open) openDoorPlacements.add(door.placement);
+    }
+
+    // 0. Sky
+    if (level.sky) {
+      ctx.drawImage(level.sky.opaqueCanvas, 0, 0);
+    }
+    // 1. Background
+    for (const p of level.background) {
+      if (p.role === "item" || p.role === "alive") continue;
+      drawPlacement(p, flashSet);
+    }
+    // 2. Player (P1 only)
+    drawPlayer(rt.player);
+    // 3. Foreground
+    for (const p of level.foreground) {
+      if (p.role === "item" || p.role === "alive" || openDoorPlacements.has(p)) continue;
+      drawPlacement(p, flashSet);
+    }
+    // 4. Items
+    const drawItemSprite = (sprite, ix, iy, flipX) => {
+      if (flipX) {
+        ctx.save();
+        ctx.translate(ix + sprite.width, iy);
+        ctx.scale(-1, 1);
+        ctx.drawImage(sprite.canvas, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.drawImage(sprite.canvas, ix, iy);
+      }
+    };
+    for (const item of rt.items) {
+      if (!item.sprite) continue;
+      const ix = pixelCoord(item.x);
+      const iy = pixelCoord(item.y);
+      drawItemSprite(item.sprite, ix, iy, item.flipX);
+      if (rt.wrapX && ix > WIDTH - item.width) {
+        drawItemSprite(item.sprite, ix - WIDTH, iy, item.flipX);
+      }
+    }
+    // 5. Optional hitbox debug overlay
+    if (el.chkDebug.checked) {
+      drawDebugOverlay();
+    }
+
+    updateHud();
+  }
+
+  function loop(now) {
+    rt.rafId = 0;
+    if (rt.paused || rt.halted || Studio.getActiveTab() !== "emulator") return;
+    if (rt.lastTime === 0) rt.lastTime = now;
+    const dt = (now - rt.lastTime) / 1000.0;
+    rt.lastTime = now;
+    stepTick(dt);
+    renderFrame();
+    if (!rt.paused && !rt.halted && Studio.getActiveTab() === "emulator") {
+      rt.rafId = window.requestAnimationFrame(loop);
+    }
+  }
+
+  function startLoop() {
+    if (rt.rafId || rt.paused || rt.halted || Studio.getActiveTab() !== "emulator") return;
+    rt.lastTime = 0;
+    rt.rafId = window.requestAnimationFrame(loop);
+  }
+
+  function stopLoop() {
+    if (rt.rafId) {
+      window.cancelAnimationFrame(rt.rafId);
+      rt.rafId = 0;
+    }
+    rt.lastTime = 0;
+  }
+
+  function togglePause() {
+    if (rt.halted) return;
+    rt.paused = !rt.paused;
+    updateToolbarBadges();
+    if (rt.paused) {
+      stopLoop();
+    } else {
+      startLoop();
+    }
+  }
+
+  function stepOnce() {
+    if (rt.halted || !rt.paused) return;
+    stepTick(FRAME_INTERVAL);
+    renderFrame();
+  }
+
+  function setKeyState(ev, isDown) {
+    const key = ev.key.toLowerCase();
+    let handled = false;
+    if (key === "arrowleft" || key === "a") {
+      keysHeld.left = isDown;
+      handled = true;
+    } else if (key === "arrowright" || key === "d") {
+      keysHeld.right = isDown;
+      handled = true;
+    } else if (ev.code === "Space" || key === " " || key === "w" || key === "arrowup" || key === "z") {
+      keysHeld.jump = isDown;
+      handled = true;
+    } else if (key === "e" || key === "x" || ev.key === "Shift") {
+      keysHeld.pickup = isDown;
+      handled = true;
+    } else if (key === "f" || key === "c") {
+      keysHeld.throw = isDown;
+      handled = true;
+    }
+    if (handled) ev.preventDefault();
+  }
+
+  el.btnPlayPause.addEventListener("click", () => togglePause());
+  el.btnStep.addEventListener("click", () => stepOnce());
+  el.btnReset.addEventListener("click", () => resetGame());
+  el.scaleSelect.addEventListener("change", () => applyScale());
+  el.chkDebug.addEventListener("change", () => renderFrame());
+  el.btnDismissError.addEventListener("click", () => clearError());
+  el.btnDismissWarn.addEventListener("click", () => clearWarn());
+  el.canvas.addEventListener("pointerdown", () => el.canvas.focus());
+
+  window.addEventListener("keydown", (ev) => {
+    if (Studio.getActiveTab() !== "emulator") return;
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (document.querySelector("dialog[open]")) return;
+
+    const key = ev.key.toLowerCase();
+    if (key === "p" && !ev.repeat) {
+      ev.preventDefault();
+      togglePause();
+      return;
+    }
+    if (key === "r" && !ev.repeat) {
+      ev.preventDefault();
+      resetGame();
+      return;
+    }
+    setKeyState(ev, true);
+  });
+
+  window.addEventListener("keyup", (ev) => {
+    if (Studio.getActiveTab() !== "emulator") return;
+    setKeyState(ev, false);
+  });
+
+  window.addEventListener("blur", () => clearKeysHeld());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearKeysHeld();
+  });
+
+  applyScale();
+  updateToolbarBadges();
+
+  return {
+    onShow() {
+      const game = GameTab.getState().game;
+      const sig = Array.isArray(game && game.levels) ? game.levels.join("\n") : "";
+      if (!rt.initialized || sig !== rt.gameSignature) {
+        resetGame();
+      } else if (rt.needsSync) {
+        rt.needsSync = false;
+        refreshCurrentLevelAssets();
+      }
+      renderFrame();
+      updateToolbarBadges();
+      if (!rt.halted && !rt.paused) startLoop();
+      el.canvas.focus({ preventScroll: true });
+    },
+    onHide() {
+      stopLoop();
+      clearKeysHeld();
+    },
+    onWorkspaceChange() {
+      if (Studio.getActiveTab() === "emulator") {
+        const game = GameTab.getState().game;
+        const sig = Array.isArray(game && game.levels) ? game.levels.join("\n") : "";
+        if (sig !== rt.gameSignature) {
+          resetGame();
+        } else {
+          refreshCurrentLevelAssets();
+        }
+      } else {
+        rt.needsSync = true;
+      }
+    },
+    isDirty: () => false,
+    showError,
+    clearError,
+  };
+})();
+Studio.registerTab("emulator", EmulatorTab);
 
 Studio.init();
 window.Studio = Studio;

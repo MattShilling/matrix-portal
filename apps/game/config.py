@@ -50,6 +50,11 @@ ITEM_BOUNCE_MIN_VY = 10.0         # below this rebound speed, stop bouncing and 
 ITEM_BOUNCE_VX_DAMP = 0.72        # horizontal damping on each floor bounce
 ITEM_GROUND_FRICTION = 70.0       # px/s^2 slide friction while grounded
 
+# Alive objects (carriable items that flip_x and do a small hop at random intervals)
+ALIVE_BOUNCE_MIN_INTERVAL = 1.2   # seconds
+ALIVE_BOUNCE_MAX_INTERVAL = 3.5   # seconds
+ALIVE_BOUNCE_VY = 20.0            # px/s upward hop (~2.1 px height)
+
 PLAYER_CONFIGS = (
     ("P1 (Blue)", BLUE_DOT_COLOR),
     ("P2 (Pink)", PINK_DOT_COLOR),

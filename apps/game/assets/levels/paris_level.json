@@ -2,7 +2,7 @@
   "name": "paris",
   "sky": "sky_forest.bmp",
   "background": [
-    { "sprite": "eiffel_tower.bmp", "x": 17, "y": 2 },
+    { "sprite": "eiffel_tower.bmp", "x": 17, "y": 1 },
     { "sprite": "tall_tree.bmp", "x": 6, "y": 8 },
     { "sprite": "tall_tree.bmp", "x": 34, "y": 7 },
     { "sprite": "grass_hill.bmp", "x": 0, "y": 19 },
@@ -13,8 +13,8 @@
   "foreground": [
     { "sprite": "forest_floor.bmp", "x": 0, "y": 31 },
     { "sprite": "rock.bmp", "x": 30, "y": 25 },
-    { "sprite": "grass_floor_small.bmp", "x": 46, "y": 30 },
-    { "sprite": "museum_monsta.bmp", "x": 46, "y": 16, "role": "item" }
+    { "sprite": "grass_floor_small.bmp", "x": 42, "y": 30 },
+    { "sprite": "museum_monsta.bmp", "x": 47, "y": 9, "role": "item" }
   ],
   "spawn_points": [
     [10, 28],

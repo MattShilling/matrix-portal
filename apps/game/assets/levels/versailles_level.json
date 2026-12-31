@@ -1,0 +1,27 @@
+{
+  "name": "versailles_level",
+  "sky": "versailles.bmp",
+  "background": [
+    { "sprite": "grass_tuft_wide.bmp", "x": 11, "y": 0 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 15, "y": 0 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 17, "y": 0 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 45, "y": 0 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 48, "y": 0 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 52, "y": 0 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 53, "y": 0 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 57, "y": 0 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 61, "y": 0 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 7, "y": 0 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 3, "y": 0 },
+    { "sprite": "grass_tuft_wide.bmp", "x": 0, "y": 0 },
+    { "sprite": "shaped_tree.bmp", "x": 29, "y": 10 },
+    { "sprite": "honse2.bmp", "x": 18, "y": 11 }
+  ],
+  "foreground": [
+    { "sprite": "forest_floor.bmp", "x": 0, "y": 31 }
+  ],
+  "spawn_points": [
+    [2, 28],
+    [8, 28]
+  ]
+}

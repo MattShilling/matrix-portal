@@ -3,7 +3,9 @@
   "sky": "tennis_court.bmp",
   "background": [],
   "foreground": [
-    { "sprite": "tennis_floor.bmp", "x": 0, "y": 31 }
+    { "sprite": "tennis_floor.bmp", "x": 0, "y": 31 },
+    { "sprite": "tennis_ball.bmp", "x": 41, "y": 11, "role": "item" },
+    { "sprite": "tennis_line_2.bmp", "x": 22, "y": 19 }
   ],
   "spawn_points": [
     [10, 28],
